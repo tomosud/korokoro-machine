@@ -69,3 +69,5 @@ export function onDevice(e,t,child=false) {
   const compression=Math.sin(Math.PI*Math.min(1,(t-e.seat)/stroke))
   return {x:cup,y:railY(cup,e.kind)+.049*compression,compression}
 }
+
+export const shortNames=['天秤','ベルト','分裂','反発','重り','軽量']

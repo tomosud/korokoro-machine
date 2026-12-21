@@ -1,4 +1,4 @@
-import {trajectory,aperture} from './physics.js?v=a3088c3920e0'
+import {trajectory,aperture} from './physics.js?v=792c0f2052b3'
 
 export function random(seed) {
   let s=seed>>>0
@@ -9,9 +9,10 @@ export function random(seed) {
 // The first attempt is visible. Measurements are reused on later shots.
 export function aim(s,dest,b,experience) {
   const d=s.device
+  const kind=d.kinds.at(-1)
   const plan=trajectory(s,dest,b)
-  const bias=.19*Math.sin(11*s.x+7*s.y+d.kind)+.027*b.spin
-  if(!d.attempts) d.trim=experience[d.kind]
+  const bias=.19*Math.sin(11*s.x+7*s.y+kind)+.027*b.spin
+  if(!d.attempts) d.trim=experience[kind]
   const spread=.065+.012*b.mass
   let error
   for(let j=0;j<4;j++) {
@@ -29,7 +30,7 @@ export function aim(s,dest,b,experience) {
     d.trim-=error*.84
     if(d.attempts===1) break
   }
-  if(d.wins>=18) experience[d.kind]=.85*experience[d.kind]+.15*d.trim
+  if(d.wins>=18) experience[kind]=.85*experience[kind]+.15*d.trim
   plan.vx+=error/plan.duration
   return plan
 }

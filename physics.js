@@ -1,4 +1,4 @@
-import {gravity} from './devices.js?v=3b9721d599ce'
+import {gravity} from './devices.js?v=6b481b8debc5'
 
 export const radius=.027
 export const aperture=.16

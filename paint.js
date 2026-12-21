@@ -1,4 +1,4 @@
-import {devices,BALANCE,BELT,SPLIT,RANDOM,HEAVY,lip,cup,gate,beltSpeed,railY,onDevice} from './devices.js?v=3b9721d599ce'
+import {devices,BALANCE,BELT,SPLIT,RANDOM,HEAVY,lip,cup,gate,beltSpeed,railY,onDevice} from './devices.js?v=6b481b8debc5'
 
 // All dimensions are in the same frame as the contact solver. The origin
 // is the incoming marble's center. Positive local x follows the mechanism.
@@ -56,7 +56,11 @@ export function paint(ctx,device,rides,time,running=true) {
   path(steel,.017,.294,surface(.294),.51,surface(.51))
   path(dark,.012,.31,surface(.31),.31,y+.081,.42,surface(.42))
   ctx.globalAlpha*=Math.min(1,Math.max(0,(age-.08)*9))
-  if(kind===BALANCE || kind===BELT || kind===RANDOM) {
+  if(device.through) {
+    // Leave an open chute under the hinge.
+    path(dark,.013,cup-.055,y+.035,cup-.055,.50)
+    path(steel,.013,cup+.055,y+.035,cup+.055,.50)
+  } else if(kind===BALANCE || kind===BELT || kind===RANDOM) {
     // Counterweighted crank: the link and pin turn as the plate is loaded.
     const angle=-.55+dy*13
     const x=.447+.058*Math.cos(angle),cy=y+.094+.058*Math.sin(angle)
@@ -68,9 +72,10 @@ export function paint(ctx,device,rides,time,running=true) {
     path(dark,.018,cup-.06,y+.125,cup+.065,y+.125)
     coil(cup,y+.125,top+.016,compression>.2?'#ffce81':steel)
   }
-  path(color,.022,.51,surface(.51),cup,top,cup+.063,top+.026*kick*(device.lean||0))
+  if(device.through) path(color,.022,.51,surface(.51),cup+.05-.12*kick,top+.12*kick)
+  else path(color,.022,.51,surface(.51),cup,top,cup+.063,top+.026*kick*(device.lean||0))
   disc(.51,surface(.51),.018,steel)
-  if(!device.drop || !kick) path(steel,.013,cup+.063,top,cup+.063,top-.048)
+  if(!device.through && (!device.drop || !kick)) path(steel,.013,cup+.063,top,cup+.063,top-.048)
   ctx.restore()
   if(kick) {
     ctx.save()

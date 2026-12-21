@@ -114,3 +114,72 @@ output { color:#ced6db }
 @media(max-width:700px) {
   footer output { font-family:inherit; font-size:12px }
 }
+
+main { display:grid; grid-template-columns:minmax(0,1fr) clamp(206px,18vw,252px); gap:2vw; grid-template-rows:minmax(0,1fr) }
+main canvas { min-width:0; min-height:0 }
+.telemetry progress { width:clamp(50px,14vw,210px) }
+.record,.record #longest,#generation { color:#ffcf69 }
+#longest { font-size:21px }
+aside { border-left:1px solid #273035; padding:0 0 0 1.6vw; display:flex; flex-direction:column; justify-content:center; gap:clamp(10px,3vh,32px); font-size:12px; color:var(--muted); overflow:auto }
+aside h2 { margin:0 0 10px; font-size:14px; color:#f3f6fa }
+aside section+section { border-top:1px solid #242a2e; padding-top:clamp(10px,2.6vh,26px) }
+aside b { font:600 16px ui-monospace,monospace; color:#58e7d1 }
+aside small { font-size:11px; display:block; line-height:1.8 }
+aside i { display:inline-block; width:8px; height:8px; background:#58e7d1; border-radius:2px }
+aside i+i { background:#ffcf69 }
+#graph { display:block; margin:10px 0; width:100%; height:auto }
+#matrix { display:grid; grid-template-columns:repeat(7,1fr); gap:3px; margin:0 0 7px; max-width:min(100%,30vh) }
+#matrix span { text-align:center; font-size:11px; aspect-ratio:1; display:grid; place-items:center; border-radius:3px; transition:background-color .3s }
+#matrix .pair:hover { outline:1px solid white }
+#pair { color:#d4dee2; min-height:20px }
+#assembly { color:#eef1f4; min-height:24px; font-size:13px; font-weight:600 }
+#assembly span+span::before { content:' → '; color:#738086 }
+@media(max-height:670px) {
+  aside { gap:9px }
+  aside section+section { padding-top:9px }
+  aside h2 { margin-bottom:5px }
+  #graph { max-height:44px; margin:5px 0 }
+  #matrix { max-width:145px }
+}
+@media(max-width:900px), (max-height:655px) {
+  main { grid-template-columns:100%; grid-template-rows:minmax(0,1fr) auto; gap:6px }
+  aside { display:grid; grid-template-columns:1fr 1fr 1fr; border:0; gap:12px; padding:5px 0; overflow:visible }
+  aside section+section { padding:0; border:0 }
+  aside h2 { font-size:12px; margin-bottom:4px }
+  #graph { height:37px; margin:2px 0 }
+  #matrix { max-width:80px; gap:1px; margin:auto }
+  #matrix span { font-size:8px }
+  #model { text-align:center }
+  #model small,aside section:first-child small { display:none }
+  #assembly { font-size:11px }
+  #longest { font-size:16px }
+  .telemetry { gap:12px }
+}
+@media(max-width:740px) {
+  #speed button { padding:0 }
+  .telemetry { gap:8px }
+  .telemetry b { margin-left:2px }
+  footer output { display:none }
+}
+
+#detail { display:block; width:100%; height:clamp(76px,14vh,162px); margin:0 auto 5px; cursor:auto }
+aside { justify-content:safe center; gap:clamp(8px,1.8vh,22px) }
+aside section+section { padding-top:clamp(8px,1.6vh,21px) }
+#matrix { max-width:min(100%,24vh) }
+@media(max-height:940px) {
+  #graph { height:45px; margin:4px auto }
+  #matrix { max-width:142px }
+  aside h2 { margin-bottom:4px }
+  #detail { height:clamp(74px,calc(28vh - 132px),123px) }
+}
+@media(min-width:901px) and (max-height:765px) {
+  aside { gap:6px }
+  aside section+section { padding-top:6px }
+  aside small { line-height:1.45 }
+  #matrix { max-width:121px }
+  #graph { height:35px }
+}
+@media(max-width:900px), (max-height:655px) {
+  #detail { display:none }
+  #matrix { max-width:80px }
+}

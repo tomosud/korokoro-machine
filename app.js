@@ -1,11 +1,12 @@
-import {devices,effect,onDevice,SPLIT,forkDelay,gravity} from './devices.js?v=3b9721d599ce'
-import {paint} from './paint.js?v=46b603e78f9b'
-import {render,ball,pointer} from './draw.js?v=eaca2f3e0300'
-import {Machine,dimensions} from './machine.js?v=03616e1f189a'
+import {Sound} from './audio.js?v=0ea0e45ede08'
+import {shortNames as names,devices,effect,onDevice,SPLIT,forkDelay,gravity} from './devices.js?v=6b481b8debc5'
+import {paint} from './paint.js?v=19de0b793229'
+import {render,ball,pointer} from './draw.js?v=6f7a699c6b6c'
+import {Machine,dimensions} from './machine.js?v=53a4a0eb6ec5'
 
 const $=selector=>document.querySelector(selector)
 const canvas=$('canvas')
-let lastNote=-Infinity
+
 let machine, last=0, speed=1, paused=false, audio, sound=false
 
 function restart(fresh=false) {
@@ -14,6 +15,7 @@ function restart(fresh=false) {
   const number=fresh || !/^\d{1,10}$/.test(seed) ? crypto.getRandomValues(new Uint32Array(1))[0] : Number(seed)>>>0
   const {cols,rows}=dimensions(canvas.clientWidth,canvas.clientHeight)
   machine=new Machine(number,cols,rows)
+  machine.onEvent=(...event)=>{if(sound) audio.play(...event)}
   url.searchParams.set('seed',number)
   history.replaceState(null,'',url)
   $('progress').max=machine.total
@@ -53,24 +55,68 @@ document.addEventListener('fullscreenchange',()=>{
   $('#full').setAttribute('aria-label',name)
 })
 $('#sound').onclick=async()=>{
-  audio??=new AudioContext()
-  await audio.resume()
+  audio??=new Sound(new AudioContext())
+  await audio.ctx.resume()
   sound=!sound
   $('#sound').setAttribute('aria-pressed',String(sound))
   $('#sound').title=sound?'音をオフ':'音をオン'
   $('#waves').setAttribute('d',sound?'M16 9q3 3 0 6m3-9q6 6 0 12':'m16 10 5 5m0-5-5 5')
-  if(sound) note(660)
+  audio.bus.gain.value=sound ? .36:0
 }
 
-function note(frequency) {
-  const osc=audio.createOscillator(), gain=audio.createGain(), t=audio.currentTime
-  osc.frequency.value=frequency
-  gain.gain.setValueAtTime(.0001,t)
-  gain.gain.exponentialRampToValueAtTime(.07,t+.006)
-  gain.gain.exponentialRampToValueAtTime(.0001,t+.18)
-  osc.connect(gain).connect(audio.destination)
-  osc.start(t)
-  osc.stop(t+.2)
+let selected=-1
+const cells=[]
+for(let row=-1;row<6;row++) for(let col=-1;col<6;col++) {
+  const el=document.createElement('span')
+  if(row<0 || col<0) {
+    const id=Math.max(row,col)
+    el.textContent=id<0?'↘':names[id][0]
+    el.style.color=devices[id]?.color||'#65747c'
+    el.title=devices[id]?.name||''
+  } else {
+    const i=row*6+col
+    cells.push(el)
+    if(row!==col) {
+      el.className='pair'
+      el.onmouseenter=()=>{selected=i;showPair()}
+      el.onmouseleave=()=>{selected=-1;showPair()}
+    }
+  }
+  $('#matrix').append(el)
+}
+function showPair() {
+  const stat=machine.board.evolution.pairs[selected]
+  $('#pair').textContent=stat?
+    names[Math.floor(selected/6)]+' → '+names[selected%6]+'　'+stat.n+' 回':
+    '縦が前の部品、横が次の部品'
+}
+let displayed,steps,goals,changes
+function dashboard(m) {
+  const e=m.board.evolution
+  const reset=displayed!==e
+  if(reset || goals!==m.laps) {
+    $('#longest').textContent=m.longest?m.longest.toFixed(1):'—'
+    $('#recent').textContent=m.laps?m.lastDistance.toFixed(1):'—'
+    const y=n=>(66-62*n/m.longest).toFixed(1)
+    $('#bars').setAttribute('d',m.distances.map((d,i)=>'M'+(2+3.1*i)+' 66V'+y(d.length)).join(''))
+    $('#peak').setAttribute('d',m.distances.map((d,i)=>(i?'L':'M')+(2+3.1*i)+' '+y(d.record)).join(''))
+  }
+  if(reset || steps!==e.trials || goals!==m.laps) {
+    e.pairs.forEach(({value,n},i)=>{
+      if(i%7===0) return
+      const l=18+Math.min(59,Math.max(0,(value-2.2)*36))
+      cells[i].style.backgroundColor=n?'hsl(167 75% '+l+'%)':'#192327'
+    })
+    steps=e.trials
+    goals=m.laps
+    showPair()
+  }
+  $('#routeSize').textContent='金の道　'+m.board.routes.path.length+' マス'
+  if(reset || changes!==e.changes) {
+    $('#generation').textContent=e.changes
+    changes=e.changes
+  }
+  displayed=e
 }
 
 function update() {
@@ -83,12 +129,13 @@ function update() {
   $('.clears').classList.toggle('success',celebrating)
   const routes=board.routes,known=routes.path.length>0
   const cut=time-routes.lastCut<2
-  $('#mode').textContent=paused?'一時停止':celebrating?'全点灯ゴール！':
-    lit===total?'全マス点灯':cut?'迂回中':known?'あと '+(total-lit)+' マス':'学習中'
+  dashboard(machine)
+  const record=time-machine.recordAt<2
+  $('#mode').textContent=paused?'一時停止':record?'最長記録を更新！':cut?'迂回中':
+    celebrating?'全点灯ゴール！':lit===total?'全マス点灯':known?'経路を改良中':'探索中'
   $('output').value=cut?(known?'別の道を見つけました':'新しい道を探しています'):
-    blasts.length?'次の球で組み直します':celebrating?'全マス点灯でゴール成功！':
-    lit===total?'このままゴールへ！':known?'金の道をクリックして暗いマスへ球を回そう':
-    '全マスが光っている間にゴールしよう'
+    blasts.length?'次の球で組み直します':record?'新記録　'+machine.longest.toFixed(1)+' マス':
+    known?'金の道を壊して、もっと遠回りさせよう':'できるだけ長い距離を進んでゴールしよう'
   canvas.dataset.route=routes.path.join(',')
   canvas.dataset.laps=laps
   canvas.dataset.balls=machine.balls.length
@@ -100,17 +147,9 @@ function update() {
 
 function tick(t) {
   if(!paused && !document.hidden) {
-    const {laps,clears,lastCatch}=machine
+    if(sound) audio.frame(machine.time,speed,machine.cols)
     const seconds=Math.min(80,t-last)/1000*speed
     machine.advance(seconds)
-    if(sound && t-lastNote>90) {
-      const kind=machine.lastCatch?.device?.kind
-      const tones=machine.clears>clears?[784,988,1175]:
-        machine.laps>laps?[880]:lastCatch!==machine.lastCatch && kind!==undefined?
-          [[440,523,784,660,247,880][kind]]:[]
-      tones.forEach(note)
-      if(tones.length) lastNote=t
-    }
     update()
   }
   if(catalog.open) preview(t/1000)
@@ -193,8 +232,8 @@ canvas.onclick=e=>{
   clickOrigin=null
   if(!origin || p.id<0 || Math.hypot(p.x-origin.x,p.y-origin.y)>.1) return
   machine.hover=null
+  if(sound) audio.frame(machine.time,speed,machine.cols)
   machine.blast(p.x,p.y)
-  if(sound) note(81)
   update()
 }
 window.addEventListener('resize',()=>render(machine))

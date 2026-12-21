@@ -1,7 +1,8 @@
-import {blastRadius} from './machine.js?v=03616e1f189a'
-import {paint} from './paint.js?v=46b603e78f9b'
-import {radius} from './physics.js?v=a3088c3920e0'
-import {active,activeSeconds} from './coverage.js?v=18eaf37b5b97'
+import {blastRadius} from './machine.js?v=53a4a0eb6ec5'
+import {shortNames as names,devices} from './devices.js?v=6b481b8debc5'
+import {paint} from './paint.js?v=19de0b793229'
+import {radius} from './physics.js?v=792c0f2052b3'
+import {active} from './coverage.js?v=d410a0f46ead'
 const canvas=document.querySelector('canvas')
 const ctx=canvas.getContext('2d')
 const lime='#c2fa72', cyan='#58e7d1'
@@ -103,9 +104,52 @@ function marbles(m) {
   while(layer.childElementCount>used) layer.lastChild.remove()
 }
 
+function mechanism(context,s,rides,time,running) {
+  for(const part of s.device.parts) {
+    context.save()
+    context.translate(part.x-s.x,part.y-s.y)
+    context.scale(part.hand*part.w,part.h)
+    const local=rides.filter(r=>r.part===part && r.drop===undefined)
+    paint(context,part,local,time,running||local.length)
+    context.restore()
+  }
+}
+
+// Inspect the very same mechanism and contacts, even while paused.
+const detail=document.querySelector('#detail')
+const zoom=detail.getContext('2d')
+const assembly=document.querySelector('#assembly')
+let shown=null
+function magnify(m) {
+  const b=m.board,latest=b.evolution.last
+  const s=b.slots[m.hover?.id]??b.slots[latest?.id]??m.lastCatch
+  if(shown!==s?.device) {
+    shown=s?.device
+    assembly.textContent=shown?'':s?'装置なし':'最初の球を待っています'
+    for(const kind of shown?.kinds||[]) {
+      const el=document.createElement('span')
+      el.style.color=devices[kind].color
+      el.textContent=names[kind]
+      assembly.append(el)
+    }
+  }
+  if(!detail.clientHeight) return
+  zoom.setTransform(1,0,0,1,0,0)
+  zoom.clearRect(0,0,360,244)
+  if(!shown) return
+  const size=Math.min(detail.clientWidth,detail.clientHeight)
+  const x=size*360/detail.clientWidth,y=size*244/detail.clientHeight
+  zoom.setTransform(x,0,0,y,180-x*.5,122-y*.5)
+  const balls=m.balls.filter(b=>b.ride?.s===s)
+  zoom.translate(s.x-s.col,s.y-s.row)
+  mechanism(zoom,s,balls.map(b=>b.ride),m.time,active(s,m.time))
+  zoom.translate(-s.x,-s.y)
+  for(const b of balls) ball(zoom,b)
+}
+
 function tile(s,m) {
   const lit=active(s,m.time)
-  const life=lit?1-(m.time-s.last)/activeSeconds:0
+  const life=lit?1-(m.time-s.last)/s.seconds:0
   const flash=Math.max(0,1-(m.time-s.last)/.32)
   const goal=s.id===m.board.goal
   const color=goal?'#ff90c7':cyan
@@ -120,8 +164,14 @@ function tile(s,m) {
     ctx.lineWidth=1.2/size
     ctx.strokeRect(.014,.014,.972,.972)
     ctx.globalAlpha=1
-    line(.21,.89,.79,.89,'#163637',.021)
-    line(.21,.89,.21+life*.58,.89,color,.021)
+    line(.21,.965,.79,.965,'#163637',.021)
+    line(.21,.965,.21+life*.58,.965,color,.021)
+  }
+  const upgrade=m.board.evolution.last
+  if(upgrade?.id===s.id && s.device && m.time-upgrade.time<1.8) {
+    ctx.strokeStyle='#ffcf69'
+    ctx.lineWidth=2/size
+    ctx.strokeRect(.026,.026,.948,.948)
   }
   ctx.translate(s.x-s.col,s.y-s.row)
   const device=s.device
@@ -136,8 +186,7 @@ function tile(s,m) {
     for(const b of m.balls) if(b.ride?.s===s) rides.push(b.ride)
     const building=device.wins<18 && (rides.length || m.time-device.adjusted<.8)
     ctx.globalAlpha=lit?1:rides.length ? .89:building ? .68:.36
-    ctx.scale(s.hand,1)
-    paint(ctx,device,rides,m.time,lit||rides.length)
+    mechanism(ctx,s,rides,m.time,lit)
     if(building) {
       ctx.beginPath()
       ctx.arc(0,0,.098,m.time*4,m.time*4+Math.PI*1.4)
@@ -205,6 +254,7 @@ function blastPreview(m) {
 export function render(m) {
   if(canvas.clientHeight<10 || canvas.clientWidth<10) return
   grid(m.cols,m.rows)
+  magnify(m)
   learnedPath(m)
   for(const s of m.board.slots) tile(s,m)
   markers(m)
@@ -243,7 +293,7 @@ function markers(m) {
     ctx.strokeStyle=color
     ctx.strokeRect(.012,.012,.976,.976)
     const f=Math.min(start ? .106:.137,16/size)
-    ctx.translate(start ? .5+hand*.15:.5,.135)
+    ctx.translate(start ? .5+hand*.15:.5,start ? .095:.135)
     ctx.scale(f,f)
     ctx.fillStyle=color
     ctx.beginPath()

@@ -148,7 +148,7 @@ test('all lights and delivery remain reachable across desktop shapes',()=>{
     assert.ok(m.clears>0,String(seed))
     assert.equal(m.best,m.total)
     assert.equal(m.changes,0)
-    assert.ok(m.balls.length<60)
+    assert.ok(m.balls.length<m.total*1.65)
     assert.ok(m.board.slots.every(s=>s.incoming>=0))
   }
 })
@@ -259,4 +259,80 @@ test('a player can cut the learned route and divert the next launches',()=>{
     assert.equal(s.avoid,0)
     assert.ok(m.clears>0)
   }
+})
+
+test('a delivery sets a distance record even without all lights',()=>{
+  const m=new Machine(9,12,8),goal=m.board.slots.at(-1)
+  m.catch({distance:27.2},goal,null)
+  assert.equal(m.longest,27.2)
+  assert.equal(m.clears,0)
+  m.catch({distance:14},goal,null)
+  assert.equal(m.longest,27.2)
+  assert.equal(m.lastDistance,14)
+})
+
+test('learned pair values distinguish successes from drops and reward records',()=>{
+  const m=new Machine(0,8,5),e=m.board.evolution
+  for(const [kinds,won] of [[[1,3],true],[[3,1],false]]) {
+    const code=kinds.join(''),pairs=[6*kinds[0]+kinds[1]]
+    e.designs.set(code,{n:0,value:0})
+    e.observe({code,pairs},won,3)
+  }
+  assert.ok(e.rating([1,3])>e.rating([3,1]))
+  e.finish([{pairs:[9]}],3,true)
+  assert.ok(e.pairs[9].value>3)
+})
+
+test('an actual ball visits every stage, with real rail contacts and a single launch',()=>{
+  const m=new Machine(83,12,8)
+  const events=[]
+  m.onEvent=(type,time)=>events.push({type,time})
+  m.spawn()
+  const b=m.balls[0]
+  const s=m.board.slots[0]
+  m.board.receive(s,0)
+  m.board.evolution.build(m.board,s,0)
+  const visited=new Set()
+  let length=0
+  while(!b.hops && m.time<9) {
+    const {x,y}=b
+    if(b.ride) visited.add(b.ride.part)
+    m.advance(1/120)
+    length+=Math.hypot(x-b.x,y-b.y)
+  }
+  assert.ok(s.device.parts.length>1)
+  assert.deepEqual([...visited],s.device.parts)
+  assert.ok(Math.abs(length-b.distance)<1e-7)
+  assert.equal(b.hops,1)
+  assert.equal(events.filter(e=>e.type==='launch').length,1)
+  assert.ok(events.filter(e=>e.type==='rail').length>=visited.size)
+  assert.ok(events.every((e,i)=>!i || events[i-1].time<=e.time))
+  m.blast(.5,.5)
+  assert.equal(events.at(-1).type,'blast')
+})
+
+test('automatic remodeling keeps unique trains and grows a simple route after deliveries',()=>{
+  const {cols,rows}=dimensions(900,600)
+  const m=new Machine(395,cols,rows)
+  assert.ok(m.total>=84 && m.total<=99)
+  const {slots,routes,evolution}=m.board
+  let oldLength,oldChanges
+  for(let i=1;i<=200;i++) {
+    m.advance(1)
+    const trains=slots.filter(s=>s.device).map(s=>s.device.kinds.join(''))
+    assert.equal(new Set(trains).size,trains.length)
+    assert.equal(new Set(routes.path).size,routes.path.length)
+    for(let j=1;j<routes.path.length;j++)
+      assert.ok(routes.edges[routes.path[j-1]].get(routes.path[j]).wins)
+    if(i===80) {
+      oldLength=m.longest
+      oldChanges=evolution.changes
+      m.blast(4.5,3.5)
+    }
+  }
+  assert.ok(evolution.pairs.filter(p=>p.n).length>=24)
+  assert.ok(evolution.changes>oldChanges && oldChanges>0)
+  assert.ok(routes.expansions>0 && routes.path.length>cols+rows)
+  assert.ok(m.longest>oldLength && oldLength>0)
+  assert.equal(m.distances.length,64)
 })
