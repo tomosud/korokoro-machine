@@ -1,4 +1,4 @@
-import {bag} from './devices.js?v=8d364fabff18'
+import {bag} from './devices.js?v=3b9721d599ce'
 
 // The board holds reception points, never a prescribed route.
 export class Board {
@@ -13,8 +13,10 @@ export class Board {
       const col=id%cols,row=Math.floor(id/cols)
       const neighbors=[id-cols,id+cols,col?id-1:-1,col<cols-1?id+1:-1]
         .filter(j=>j>=0 && j<cols*rows)
-      return {id,col,row,neighbors,device:null,revision:0,last:-Infinity,
-        incoming:0,arrivals:0,x:col+.4+.2*rng(),y:row+.46+.12*rng()}
+      const hand=rng()<.5 ? 1:-1
+      return {id,col,row,neighbors,hand,device:null,revision:0,last:-Infinity,
+        incoming:0,arrivals:0,x:col+(id===this.goal ? .5:.5-hand*(.215+.055*rng())),
+        y:row+(id===this.goal ? .52:.30+.07*rng())}
     })
   }
   distance(id) {
@@ -34,7 +36,9 @@ export class Board {
     s.last=-Infinity
     s.revision++
     s.incoming=0
-    s.x=s.col+.4+.2*this.rng()
-    s.y=s.row+.46+.12*this.rng()
+    if(s.id===this.goal) return
+    s.hand=this.rng()<.5 ? 1:-1
+    s.x=s.col+.5-s.hand*(.215+.055*this.rng())
+    s.y=s.row+.30+.07*this.rng()
   }
 }

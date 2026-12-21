@@ -1,7 +1,7 @@
 import {versions} from './version.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {effect,BELT,BALANCE,HEAVY,LIGHT,SPLIT,RANDOM} from './devices.js'
+import {effect,onDevice,railY,lip,cup,gravity,beltSpeed,BELT,BALANCE,HEAVY,LIGHT,SPLIT,RANDOM} from './devices.js'
 import {active,activeSeconds,choose} from './coverage.js'
 import {Machine,dimensions,interval} from './machine.js'
 import {aim} from './search.js'
@@ -63,7 +63,7 @@ test('all six mechanisms retain their distinct effects',()=>{
   assert.equal(effect(HEAVY).mass,2)
   assert.equal(effect(LIGHT).mass,.5)
   assert.equal(effect(BELT).vy,0)
-  assert.notEqual(effect(BALANCE,2).ticks,effect(BALANCE,.5).ticks)
+  assert.notEqual(effect(BALANCE,2).duration,effect(BALANCE,.5).duration)
   assert.notEqual(effect(RANDOM,1,0).vy,effect(RANDOM,1,4).vy)
   const m=new Machine(42,8,5)
   m.advance(65)
@@ -171,4 +171,43 @@ test('rapid destruction preserves fixed endpoints and does not strand the game',
 
 test('asset URLs match the release contents',()=>{
   assert.deepEqual(versions(),[],'node version.mjs で更新してください')
+})
+
+test('the belt hands the marble to gravity with no kick, then the ramp catches it',()=>{
+  for(const x of [-.16,0,.16]) {
+    const e=effect(BELT,1,2,x)
+    const a=onDevice(e,e.end-.01)
+    assert.equal(a.y,0)
+    assert.ok(Math.abs((lip-a.x)/.01-beltSpeed)<1e-8)
+    for(const t of [0,.01,e.air*.5,e.air]) {
+      const p=onDevice(e,e.end+t)
+      assert.ok(Math.abs(p.x-lip-beltSpeed*t)<1e-8)
+      assert.ok(Math.abs(p.y-.5*gravity*t*t)<1e-8)
+    }
+  }
+})
+
+test('all six mechanisms make continuous contact with the ramp and compress the paddle',()=>{
+  for(let kind=0;kind<6;kind++) for(const m of [.5,1,2])
+    for(let choice=0;choice<5;choice++) for(const x of [-.16,0,.16]) {
+      const e=effect(kind,m,choice,x)
+      assert.ok(e.land>.294 && e.land<cup)
+      for(const t of [e.end,e.end+e.air,e.seat,e.duration]) {
+        const a=onDevice(e,t-1e-7),b=onDevice(e,t)
+        assert.ok(Math.hypot(b.x-a.x,b.y-a.y)<1e-5)
+      }
+      const p=onDevice(e,e.seat-.01)
+      assert.ok(Math.abs(p.y-railY(p.x,kind))<1e-8)
+      assert.ok(onDevice(e,e.seat+.075).compression>.99)
+      assert.equal(onDevice(e,e.duration).x,cup)
+    }
+})
+
+test('only a raised target calls for an upward impulse at the exit',()=>{
+  const m=new Machine(3,8,5)
+  const s=m.board.slots[10]
+  m.board.receive(s,0)
+  const b={x:s.x+cup*s.hand,y:s.y+railY(cup,s.device.kind),spin:0,mass:1,phase:0}
+  assert.equal(aim(s,m.board.slots[18],b,m.experience).vy,0)
+  assert.ok(aim(s,m.board.slots[2],b,m.experience).vy<0)
 })

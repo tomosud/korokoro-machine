@@ -24,7 +24,7 @@ export function choose(board,s,ball,time) {
     const novelty=ball.visits[id]===0 ? 2:0
     const progress=board.distance(s.id)-distance
     const score=age+missed+novelty+progress*(rush?45:.42)
-      -dest.incoming*8-(id===ball.previous?4:0)
+      -dest.incoming*8-(dest.device?.busyUntil>time?6:0)-(id===ball.previous?4:0)
       +.8*Math.sin(ball.phase+id*3.7)
     if(score>best) {best=score;target=dest}
   }

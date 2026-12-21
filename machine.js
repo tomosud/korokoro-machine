@@ -1,8 +1,8 @@
-import {Board} from './board.js?v=9c1fd2e7756e'
-import {countActive,choose} from './coverage.js?v=cb9a08e181b4'
-import {random,aim} from './search.js?v=67a4c9278a87'
-import {aperture,advanceFlight} from './physics.js?v=db5638a0798b'
-import {effect,onDevice,hz,SPLIT} from './devices.js?v=8d364fabff18'
+import {Board} from './board.js?v=8a8e0f13e051'
+import {countActive,choose} from './coverage.js?v=5b67f9aad2ca'
+import {random,aim} from './search.js?v=cafd05b72621'
+import {aperture,advanceFlight} from './physics.js?v=a3088c3920e0'
+import {effect,onDevice,forkDelay,SPLIT} from './devices.js?v=3b9721d599ce'
 
 export const interval=1.6
 const dt=1/120
@@ -69,8 +69,9 @@ export class Machine {
     b.previous=source?.id
     b.visits[s.id]++
     b.spin=Math.tanh(.57*b.spin+.26*b.vx-.13*b.vy+4*(b.x-s.x)+.7*Math.sin(b.phase))
-    const e=effect(s.device.kind,b.mass,Math.round(2+2*b.spin))
-    b.ride={s,e,elapsed:0,entry:b.x-s.x}
+    const e=effect(s.device.kind,b.mass,Math.round(2+2*b.spin),(b.x-s.x)*s.hand)
+    b.ride={s,e,elapsed:0}
+    s.device.busyUntil=this.time+e.duration
     b.y=s.y
     b.miss=false
   }
@@ -82,6 +83,9 @@ export class Machine {
     b.ax=plan.ax
     b.vx=plan.vx
     b.vy=plan.vy
+    s.device.fired=this.time
+    s.device.drop=plan.vy===0
+    s.device.lean=Math.sign(plan.vx)*s.hand
     b.hops++
     b.ride=null
     b.flight={s,sourceRevision:s.revision,dest,revision:dest.revision,remaining:plan.duration}
@@ -90,21 +94,19 @@ export class Machine {
   ride(b) {
     const r=b.ride,{s,e}=r
     r.elapsed+=dt
-    const t=Math.min(1,r.elapsed*hz/e.ticks)
-    const p=onDevice(s.device.kind,e,r.entry,t)
-    b.x=s.x+p.x
-    b.y=s.y+p.y
-    b.phase+=dt*6
-    if(t>=.5) b.mass=e.mass
-    if(t<1) return
-    this.release(b,s)
-    if(s.device.kind===SPLIT && !b.split) {
+    const t=r.elapsed
+    if(e.kind===SPLIT && !b.split && t>=e.gateAt) {
       b.split=true
-      const child={...b,child:true,express:false,spin:-b.spin,phase:b.phase+Math.PI,
-        visits:b.visits.slice(),trail:[],hops:b.hops-1}
-      this.release(child,s)
-      this.balls.push(child)
+      this.balls.push({...b,child:true,express:false,spin:-b.spin,phase:b.phase+Math.PI,
+        visits:b.visits.slice(),trail:[],ride:{...r,delayed:true}})
     }
+    const p=onDevice(e,t,r.delayed)
+    const x=s.x+p.x*s.hand
+    b.phase+=(x-b.x)/.032
+    b.x=x
+    b.y=s.y+p.y
+    if(t>=e.gateAt) b.mass=e.mass
+    if(t>=e.duration+(r.delayed?forkDelay:0)) this.release(b,s)
   }
   fly(b) {
     const f=b.flight

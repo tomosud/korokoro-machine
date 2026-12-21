@@ -1,7 +1,7 @@
-import {devices,effect,onDevice,SPLIT} from './devices.js?v=8d364fabff18'
-import {paint} from './paint.js?v=4547dd92e4f4'
-import {render,ball,pointer} from './draw.js?v=5f9d19dc444a'
-import {Machine,dimensions} from './machine.js?v=287c6bf67621'
+import {devices,effect,onDevice,SPLIT,forkDelay,gravity} from './devices.js?v=3b9721d599ce'
+import {paint} from './paint.js?v=46b603e78f9b'
+import {render,ball,pointer} from './draw.js?v=9b8cb606661c'
+import {Machine,dimensions} from './machine.js?v=b2dd9ff9ef28'
 
 const $=selector=>document.querySelector(selector)
 const canvas=$('canvas')
@@ -131,22 +131,28 @@ const previews=devices.map(device=>{
 })
 
 function preview(t) {
+  const clock=t*.68,elapsed=clock%2.25-.41
   for(const [kind,ctx] of previews.entries()) {
-    const e=effect(kind,1,Math.floor(t/2.6)%5)
-    const u=(t%2.6-.58)/.94
-    const pos=onDevice(kind,e,-.105,Math.min(1,Math.max(0,u)))
+    const e=effect(kind,1,Math.floor(clock/2.25)%5,-.097)
+    const rides=[],marbles=[]
+    for(const delayed of (kind===SPLIT?[false,true]:[false])) {
+      if(delayed && elapsed<e.gateAt) continue
+      const flight=elapsed-e.duration-(delayed?forkDelay:0)
+      const p=onDevice(e,Math.max(0,elapsed),delayed)
+      if(elapsed<0) p.y=.5*gravity*(.41+elapsed)**2-.5*gravity*.41**2
+      else if(flight<0) rides.push({e,elapsed,delayed})
+      else {
+        p.x+=flight*.92
+        p.y+=flight*(-3.1+.5*gravity*flight)
+      }
+      marbles.push({...p,phase:p.x/.03,mass:elapsed>=e.gateAt?e.mass:1,child:delayed})
+    }
     ctx.setTransform(1,0,0,1,0,0)
     ctx.clearRect(0,0,400,210)
-    ctx.setTransform(585,0,0,585,200,106)
-    paint(ctx,kind,t,u,u>1?Math.max(0,1-(u-1)*4):pos.turn)
-    const f=(u-1)*.46
-    if(u<0) pos.y=-.56*u*u
-    if(u>1) {
-      pos.x+=f*.62
-      pos.y+=e.vy*f+4*f*f
-    }
-    ball(ctx,{...pos,phase:t*6,mass:u>.5?e.mass:1})
-    if(kind===SPLIT && u>0) ball(ctx,{x:-.105+.20*u,y:.102*u+.07*u*u})
+    ctx.setTransform(268,0,0,268,133,77)
+    const fired=e.duration+(kind===SPLIT && elapsed>=e.duration+forkDelay?forkDelay:0)
+    paint(ctx,{kind,fired,lean:1},rides,elapsed)
+    for(const p of marbles) ball(ctx,p)
   }
 }
 

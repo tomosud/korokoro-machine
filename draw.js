@@ -1,7 +1,6 @@
-import {paint} from './paint.js?v=4547dd92e4f4'
-import {radius} from './physics.js?v=db5638a0798b'
-import {hz,onDevice} from './devices.js?v=8d364fabff18'
-import {active,activeSeconds} from './coverage.js?v=cb9a08e181b4'
+import {paint} from './paint.js?v=46b603e78f9b'
+import {radius} from './physics.js?v=a3088c3920e0'
+import {active,activeSeconds} from './coverage.js?v=5b67f9aad2ca'
 const canvas=document.querySelector('canvas')
 const ctx=canvas.getContext('2d')
 const lime='#c2fa72', cyan='#58e7d1'
@@ -125,23 +124,19 @@ function tile(s,m) {
     line(.105,.12,.18,-.02,color,.02)
     dot(0,.04,.046,color)
   } else if(device) {
-    const ride=m.balls.find(b=>b.ride?.s===s)?.ride
-    const phase=ride?ride.elapsed*hz/ride.e.ticks:-1
-    const turn=ride?onDevice(device.kind,ride.e,ride.entry,phase).turn:0
-    const building=device.wins<18 && (ride || m.time-device.adjusted<.8)
+    const rides=[]
+    for(const b of m.balls) if(b.ride?.s===s) rides.push(b.ride)
+    const building=device.wins<18 && (rides.length || m.time-device.adjusted<.8)
+    ctx.globalAlpha=lit?1:rides.length ? .89:building ? .68:.36
+    ctx.scale(s.hand,1)
+    paint(ctx,device,rides,m.time,lit||rides.length)
     if(building) {
-      ctx.save()
-      ctx.rotate(m.time*3)
       ctx.beginPath()
-      ctx.arc(0,0,.292,0,Math.PI*1.4)
+      ctx.arc(0,0,.098,m.time*4,m.time*4+Math.PI*1.4)
       ctx.strokeStyle='#ffd168'
-      ctx.lineWidth=.012
+      ctx.lineWidth=.013
       ctx.stroke()
-      ctx.restore()
     }
-    ctx.globalAlpha=lit?1:building ? .78:.36
-    ctx.scale(1.32,1.32)
-    paint(ctx,device.kind,lit||ride?m.time:0,phase,turn)
   } else if(s.incoming) {
     ctx.strokeStyle='#88a0aa'
     ctx.lineWidth=.01
@@ -182,7 +177,7 @@ function markers(m) {
   const b=m.board
   for(const key of ['start','goal']) {
     const start=key==='start',color=start?lime:'#ff90c7'
-    const {col,row}=b.slots[b[key]]
+    const {col,row,hand}=b.slots[b[key]]
     ctx.save()
     ctx.translate(col,row)
     const pulse=!start ? Math.max(0,1-(m.time-m.lastGoal)/.65):0
@@ -191,8 +186,8 @@ function markers(m) {
     ctx.lineWidth=(2+4*pulse)/size
     ctx.strokeStyle=color
     ctx.strokeRect(.012,.012,.976,.976)
-    const f=Math.min(.137,16/size)
-    ctx.translate(.5,.135)
+    const f=Math.min(start ? .106:.137,16/size)
+    ctx.translate(start ? .5+hand*.15:.5,.135)
     ctx.scale(f,f)
     ctx.fillStyle=color
     ctx.beginPath()
