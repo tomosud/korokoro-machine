@@ -1,4 +1,4 @@
-import {run,start} from './physics.js'
+import {run,start} from './physics.js?v=6342de0037f0'
 
 export function random(seed) {
   let s=seed>>>0

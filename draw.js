@@ -1,4 +1,4 @@
-import {radius,hz} from './physics.js'
+import {radius,hz} from './physics.js?v=6342de0037f0'
 const canvas=document.querySelector('canvas')
 const ctx=canvas.getContext('2d')
 const lime='#c2fa72', cyan='#59daf9', pink='#ff86bd', amber='#ffb458'

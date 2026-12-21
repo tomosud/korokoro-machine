@@ -1,5 +1,5 @@
-import {random,search,transfer} from './search.js'
-import {run,start,hz} from './physics.js'
+import {random,search,transfer} from './search.js?v=9e58fd1366a7'
+import {run,start,hz} from './physics.js?v=6342de0037f0'
 
 export const interval=1.6*hz
 

@@ -1,4 +1,5 @@
 // Run with node --test test.mjs (Node 22.7+).
+import {versions} from './version.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {hz} from './physics.js'
@@ -71,4 +72,8 @@ test('a missed ball keeps its velocity after the next attempt starts',()=>{
   assert.ok(!m.drops.includes(drop))
   m.release(8,{x:.2,y:.3,vx:1,vy:-1},0,true)
   assert.deepEqual(m.drops.at(-1),{x:7.8,y:1.3,vx:-1,vy:-1,age:0,miss:true})
+})
+
+test('asset URLs match the release contents',()=>{
+  assert.deepEqual(versions(),[],'node version.mjs で更新してください')
 })

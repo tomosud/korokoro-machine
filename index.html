@@ -1,16 +1,30 @@
 <!doctype html>
-<html lang="ja">
+<html lang="ja" data-version="fc774129e6a4">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
+  <script>
+    // Revalidate the entry page on the next visit, never during a run.
+    const url = new URL(location.href)
+    fetch('./version.txt?t='+Date.now(), {cache:'no-store'})
+      .then(response=>response.ok ? response.text() : '')
+      .then(text=>{
+        const latest=text.trim()
+        if(!/^[a-f0-9]{12}$/.test(latest) || latest===url.searchParams.get('v')) return
+        const current=new URL(location.href)
+        current.searchParams.set('v',latest)
+        if(latest!==document.documentElement.dataset.version) location.replace(current)
+        else history.replaceState(null,'',current)
+      }).catch(()=>{})
+  </script>
   <title>コロコロマシン</title>
   <meta name="description" content="小さな仕掛けを試行錯誤でつなぐ、全自動のからくり装置。">
-  <link rel="stylesheet" href="./style.css">
-  <link rel="icon" href="./mark.svg">
+  <link rel="stylesheet" href="./style.css?v=28c48567b5b9">
+  <link rel="icon" href="./mark.svg?v=9cf6d66fa9ca">
 </head>
 <body>
   <header>
-    <h1><img src="./mark.svg" width="36" height="36" alt="">コロコロマシン</h1>
+    <h1><img src="./mark.svg?v=9cf6d66fa9ca" width="36" height="36" alt="">コロコロマシン</h1>
     <div class="controls">
       <button id="play" aria-label="一時停止" title="一時停止（スペース）">
         <svg viewBox="0 0 24 24"><path d="M8 6v12M16 6v12" stroke-width="4"/></svg>
@@ -46,6 +60,6 @@
       <span><svg viewBox="0 0 24 24"><path stroke="#ffb458" d="M4 4h16m-8 0 5 4-10 4 10 4-5 4M6 20h12"/></svg>バネ</span>
     </div>
   </footer>
-  <script type="module" src="./app.js"></script>
+  <script type="module" src="./app.js?v=d5a34103a285"></script>
 </body>
 </html>

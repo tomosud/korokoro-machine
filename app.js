@@ -1,6 +1,6 @@
-import {hz} from './physics.js'
-import {render} from './draw.js'
-import {Machine,dimensions} from './machine.js'
+import {hz} from './physics.js?v=6342de0037f0'
+import {render} from './draw.js?v=4fb5ac6213fe'
+import {Machine,dimensions} from './machine.js?v=6399b112261a'
 
 const $=selector=>document.querySelector(selector)
 const canvas=$('canvas')

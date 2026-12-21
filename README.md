@@ -17,3 +17,5 @@
 ビルドや外部ライブラリは不要です。ルートで `python3 -m http.server 8000 --bind 127.0.0.1` を実行し、[ローカルページ](http://127.0.0.1:8000/) を開きます。Node.js 22.7 以上で `node --test test.mjs` を実行すると探索、連鎖、再現性を検証できます。
 
 [仕様書](SPEC.md) ・ [設計と実験](docs/decisions.md) ・ [引き継ぎ](HANDOFF.md)
+
+公開用ファイルを変更したら、コミット前に `node version.mjs` でアセットの URL と `version.txt` を更新してください。テストでも更新漏れを検出します。
