@@ -1,6 +1,8 @@
 import {random,search,transfer} from './search.js'
 import {run,start,hz} from './physics.js'
 
+export const interval=1.6*hz
+
 // Choose near-square cells only when starting a board. Resizing preserves it.
 export function dimensions(width,height) {
   const ratio=width/Math.max(1,height)
@@ -17,6 +19,9 @@ export class Machine {
     this.rng=random(seed)
     this.cells=[]
     this.laps=0
+    this.balls=[]
+    this.untilLaunch=0
+    this.route=[]
     this.frame=0
     this.build()
   }
@@ -30,34 +35,51 @@ export class Machine {
     this.current=attempt
     this.frame=0
   }
-  play(input) {
-    const {parts}=this.cells[this.index]
-    const trial=run(parts,input)
+  // All launches have identical initial conditions. Integrate each frozen
+  // section once with the real upstream exit, then share its sampled positions.
+  freeze() {
+    const previous=this.route.at(-1)
+    const trial=run(this.current.parts,previous ? transfer(previous) : start)
     if(!trial.ok) throw new Error('通し運転で受け渡し失敗 '+this.index)
-    this.show({parts,trial})
+    this.route.push(trial)
+    this.cells.push(this.current)
+    if(this.cells.length<this.total) this.build()
+    else this.playing=true
   }
-  advance(seconds) {
-    this.frame+=seconds*hz
-    while(true) {
-      const duration=this.current.trial.frames.length+(this.playing?0:hz*.24)
-      if(this.frame<duration) return
-      const extra=this.frame-duration
-      if(this.playing) {
-        this.index=(this.index+1)%this.cells.length
-        if(this.index===0) this.laps++
-        this.play(this.index===0?start:transfer(this.current.trial))
-      } else if(++this.candidate<this.attempts.length) {
-        this.show(this.attempts[this.candidate])
-      } else {
-        this.cells.push(this.current)
-        if(this.cells.length<this.total) this.build()
-        else {
-          this.playing=true
-          this.index=0
-          this.play(start)
+  flow(ticks) {
+    if(!this.route.length) return
+    for(const ball of this.balls) ball.frame+=ticks
+    this.untilLaunch-=ticks
+    while(this.untilLaunch<=0) {
+      this.balls.push({index:0,frame:-this.untilLaunch})
+      this.untilLaunch+=interval
+    }
+    this.balls=this.balls.filter(ball=>{
+      while(ball.frame>=this.route[ball.index].frames.length) {
+        ball.frame-=this.route[ball.index].frames.length
+        ball.index++
+        if(ball.index===this.route.length) {
+          if(this.playing) this.laps++
+          return false
         }
       }
-      this.frame=extra
+      return true
+    })
+  }
+  advance(seconds) {
+    let ticks=seconds*hz
+    while(!this.playing) {
+      const remaining=this.current.trial.frames.length+hz*.24-this.frame
+      if(ticks<remaining) {
+        this.flow(ticks)
+        this.frame+=ticks
+        return
+      }
+      this.flow(remaining)
+      ticks-=remaining
+      if(++this.candidate<this.attempts.length) this.show(this.attempts[this.candidate])
+      else this.freeze()
     }
+    this.flow(ticks)
   }
 }

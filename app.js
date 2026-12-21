@@ -1,8 +1,10 @@
+import {hz} from './physics.js'
 import {render} from './draw.js'
 import {Machine,dimensions} from './machine.js'
 
 const $=selector=>document.querySelector(selector)
 const canvas=$('canvas')
+let lastNote=-Infinity
 let machine, last=0, speed=1, paused=false, audio, sound=false
 
 function restart(fresh=false) {
@@ -70,16 +72,22 @@ function note(frequency) {
   osc.stop(t+.2)
 }
 
+function hitNote(part,index) {
+  const frequency=part.kind==='spring'?660:part.kind==='paddle'?440:330
+  note(frequency*2**((index%5)/12))
+}
+
 function update() {
   const {total,cells,laps,playing,index,candidate,current,frame}=machine
   canvas.dataset.laps=laps
+  canvas.dataset.balls=machine.balls.length
   $('#mode').textContent=paused?'一時停止':playing?'通し運転':'組み立て中'
   $('#count').textContent=cells.length+' / '+total
   $('progress').value=cells.length
   const {trial,wins}=current
   const end=frame>=trial.frames.length
   const status=end ? (wins>=18 && trial.ok?'完成':'再調整') : '試行 '+(candidate+1)
-  $('output').value=playing ? (laps+1)+' 周目　 マス '+(index+1)+' / '+total :
+  $('output').value=playing ? '走行中 '+machine.balls.length+' 球　 ゴール '+laps+' 球' :
     'マス '+(index+1)+'　 '+status+'　 通過 '+trial.hits.length+'/'+current.parts.length+'　 成功 '+wins+'/20（'+wins*5+'%）'
   render(machine)
 }
@@ -87,13 +95,21 @@ function update() {
 function tick(t) {
   if(!paused && !document.hidden) {
     const before=machine.current, frame=machine.frame
-    machine.advance(Math.min(80,t-last)/1000*speed)
+    const seconds=Math.min(80,t-last)/1000*speed
+    machine.advance(seconds)
     const {current,index}=machine
-    if(sound) {
+    if(sound && !machine.playing) {
       const hit=current.trial.hits.findIndex(h=>h.time>(before===current?frame:-1) && h.time<=machine.frame)
-      if(hit>=0) {
-        const p=current.parts[hit]
-        note((p.kind==='spring'?660:p.kind==='paddle'?440:330)*2**((index%5)/12))
+      if(hit>=0) hitNote(current.parts[hit],index)
+    } else if(sound && t-lastNote>90) {
+      // Keep the chimes distinct even at 10× with many simultaneous hits.
+      for(const ball of machine.balls) {
+        const trial=machine.route[ball.index]
+        const hit=trial.hits.findIndex(h=>h.time<=ball.frame && h.time>ball.frame-seconds*hz)
+        if(hit<0) continue
+        hitNote(machine.cells[ball.index].parts[hit],ball.index)
+        lastNote=t
+        break
       }
     }
     update()

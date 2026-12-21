@@ -114,10 +114,12 @@ export function render(m) {
   const {cols,rows,index,cells,playing,current,frame}=m
   if(canvas.clientHeight<10 || canvas.clientWidth<10) return
   grid(cols,rows)
+  const streams=Array.from({length:cells.length},()=>[])
+  for(const ball of m.balls) streams[ball.index].push(ball.frame)
   for(let i=0;i<m.total;i++) {
     const row=Math.floor(i/cols), back=row%2
     const col=back ? cols-1-i%cols : i%cols
-    const active=i===index, cell=active?current:cells[i]
+    const active=!playing && i===index, cell=active?current:cells[i]
     ctx.save()
     ctx.translate(col,row)
     if(active) brackets()
@@ -130,18 +132,22 @@ export function render(m) {
       ctx.scale(-1,1)
     }
     if(cell) {
-      const {frames,hits,down}=cell.trial
+      const {frames,hits,down}=active ? cell.trial : m.route[i]
       const end=active ? Math.min(Math.floor(frame),frames.length-1) : frames.length-1
       path(frames,end,active)
       cell.parts.forEach((p,j)=>{
-        const age=active && hits[j] ? (frame-hits[j].time)/hz : Infinity
+        let age=Infinity
+        if(hits[j]) for(const f of active ? [frame] : streams[i]) {
+          const elapsed=(f-hits[j].time)/hz
+          if(elapsed>=-.09 && elapsed<age) age=elapsed
+        }
         mechanism(p,age)
       })
-      if(active) {
-        if(!playing) {
-          if(down) line(.805,1,.945,1,lime,.016)
-          else line(1,.25,1,.39,lime,.016)
-        }
+      if(!active) {
+        for(const f of streams[i]) marble(frames,Math.floor(f))
+      } else {
+        if(down) line(.805,1,.945,1,lime,.016)
+        else line(1,.25,1,.39,lime,.016)
         if(frame<frames.length) marble(frames,end)
         else {
           const {x,y}=frames[end]
