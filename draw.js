@@ -83,10 +83,26 @@ function damage(x,y,wear,broken) {
   ctx.restore()
 }
 
-function arrow(slot,active) {
+function arrow(slot,active,goal) {
   const v=slot.vertical
   const color=active?lime:'#b9cec2'
   ctx.save()
+  if(!goal && slot.target>=0) {
+    // The cell is already mirrored for leftward travel.
+    ctx.save()
+    ctx.translate(.5,.5)
+    ctx.rotate(v*Math.PI/2)
+    ctx.strokeStyle=active?'#c2fa7238':'#c0e1ec2c'
+    ctx.lineWidth=.105
+    ctx.lineJoin='round'
+    ctx.lineCap='round'
+    ctx.beginPath()
+    ctx.moveTo(-.19,-.32)
+    ctx.lineTo(.19,0)
+    ctx.lineTo(-.19,.32)
+    ctx.stroke()
+    ctx.restore()
+  }
   ctx.translate(v ? .874:.923,v===1 ? .918:v===-1 ? .082:.32)
   ctx.rotate(v*Math.PI/2)
   if(slot.target<0) {
@@ -238,7 +254,7 @@ export function render(m) {
     }
     const list=streams[i]??[]
     if(!active && !cells[i]) ctx.globalAlpha=i<0 ? .42:.72
-    arrow(slot,active)
+    arrow(slot,active,slot.id===b.goal)
     if(active) list.push({trial:current.trial,frame})
     const p=slot.device
     if(cell) {
