@@ -26,7 +26,7 @@ test('finish multiple balls with real transfers, in both directions',()=>{
       assert.ok(cell.wins>=18)
       assert.ok(cell.parts.length>=2)
       assert.equal(cell.trial.hits.length,cell.parts.length)
-      assert.ok(cell.trial.down ? cell.parts.at(-1).stop : cell.parts.at(-1).kind)
+      assert.ok(cell.trial.down ? cell.parts.at(-1).stop : cell.parts.at(-1).kind!=null)
     }
   }
 })
@@ -76,4 +76,22 @@ test('a missed ball keeps its velocity after the next attempt starts',()=>{
 
 test('asset URLs match the release contents',()=>{
   assert.deepEqual(versions(),[],'node version.mjs で更新してください')
+})
+
+test('one random starter per cell, all 32 types kept and traversed',()=>{
+  const m=new Machine(1234,8,5)
+  assert.equal(m.initial.length,40)
+  assert.equal(new Set(m.initial.map(p=>p.kind)).size,32)
+  assert.equal(new Set(m.initial.map(p=>p.x)).size,40)
+  assert.equal(new Set(m.initial.map(p=>p.y)).size,40)
+  assert.deepEqual(m.initial,new Machine(1234,8,5).initial)
+  assert.notDeepEqual(m.initial,new Machine(1235,8,5).initial)
+  assert.deepEqual(m.current.parts,[m.initial[0]])
+  m.advance(600)
+  assert.ok(m.laps>0)
+  for(const [i,cell] of m.cells.entries()) {
+    const [starter]=cell.parts.filter(p=>p.initial)
+    for(const key of ['kind','x','y']) assert.equal(starter[key],m.initial[i][key])
+    assert.equal(cell.trial.hits.length,cell.parts.length)
+  }
 })

@@ -7,7 +7,7 @@ body {
   height:100vh; height:100dvh; padding:0 2.2vw;
 }
 main { min-height:0 }
-canvas { width:100%; height:100%; display:block }
+main canvas { width:100%; height:100%; display:block }
 header,footer,.controls,#speed,.progress,.legend,.legend span,h1 {
   display:flex; align-items:center;
 }
@@ -41,7 +41,7 @@ progress::-moz-progress-bar { background:var(--live) }
 .legend { gap:20px }
 .legend span { gap:6px }
 @media(max-height:740px) { header,footer { min-height:58px } }
-@media(max-width:950px) { .legend { display:none } }
+@media(max-width:950px) { #device,progress { display:none } }
 @media(max-width:730px) {
   h1 { font-size:15px; gap:4px }
   .controls { gap:4px }
@@ -50,4 +50,20 @@ progress::-moz-progress-bar { background:var(--live) }
   progress { display:none }
   header,footer { flex-wrap:wrap; gap:6px; padding:7px 0 }
 }
-[hidden] { display:none }
+[hidden],.legend span[hidden] { display:none }
+
+#guide { padding:0 12px; font:inherit; color:#e4ebee }
+dialog { width:min(790px,95vw); background:#0c0e10; border:1px solid #30373a; border-radius:16px; padding:20px 25px; color:#f6f7f8 }
+dialog::backdrop { background:#000a; backdrop-filter:blur(4px) }
+dialog form { display:flex; align-items:center; justify-content:space-between }
+dialog h2 { font-size:20px; margin:0 }
+dialog button { font-size:22px }
+dialog p { color:var(--muted); font-size:13px }
+#list { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:5px }
+#list span { display:flex; align-items:center; font-size:13px; border-radius:6px; background:#16191c; gap:5px }
+#list canvas { width:44px; height:44px }
+@media(max-width:750px) {
+  #list { grid-template-columns:repeat(2,minmax(0,1fr)) }
+  #list span { font-size:11px }
+  #list canvas { width:32px; height:32px }
+}

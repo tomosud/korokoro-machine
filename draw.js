@@ -1,7 +1,8 @@
-import {radius,hz} from './physics.js?v=6342de0037f0'
+import {paint} from './paint.js?v=faa63b28ba98'
+import {radius,hz} from './physics.js?v=50c342400f4a'
 const canvas=document.querySelector('canvas')
 const ctx=canvas.getContext('2d')
-const lime='#c2fa72', cyan='#59daf9', pink='#ff86bd', amber='#ffb458'
+const lime='#c2fa72', cyan='#59daf9'
 const tau=Math.PI*2
 let size,dpr
 
@@ -50,40 +51,19 @@ function brackets() {
   }
 }
 
-function mechanism(p,age) {
+function mechanism(p,age,scale=.011) {
   const y=p.y+radius
-  const kick=age<0 || age>.5 ? 0 : Math.exp(-age*14)*Math.cos(age*26)
-  const load=age<0 && age>-.09 ? 1+age/.09 : 0
-  const tilt=p.angle ? Math.PI/2-p.angle : 0
   line(p.left,p.height+radius,p.x,y,cyan,.015)
   dot(p.left,p.height+radius,.012,cyan)
   if(p.stop) {
     line(p.x+radius,p.y-.095,p.x+radius,p.y+.18,cyan,.023)
     dot(p.x+radius,p.y-.095,.008,'white')
-  } else if(p.kind==='spring') {
+  } else if(p.kind!=null) {
     ctx.save()
     ctx.translate(p.x,y)
-    ctx.rotate(tilt*.55)
-    const depth=.125+p.compression*.23
-    const top=load*.035-kick*.035
-    ctx.lineJoin='round'
-    ctx.beginPath()
-    ctx.moveTo(0,top)
-    for(let i=1;i<=6;i++) ctx.lineTo(i%2?.042:-.042,top+(depth-top)*i/7)
-    ctx.lineTo(0,depth)
-    ctx.strokeStyle=amber
-    ctx.lineWidth=.012
-    ctx.stroke()
-    line(-.046,depth,.046,depth,amber,.015)
-    line(-.064,top,.064,top,amber,.023)
+    ctx.scale(scale,scale)
+    paint(ctx,p.kind,age,Math.PI/2-p.angle)
     ctx.restore()
-  } else if(p.kind==='paddle') {
-    const angle=.33-tilt*.24+kick*p.omega*.027-load*.35
-    const x=p.x-.115, pivot=y+.034
-    line(x,pivot,x+.166*Math.cos(angle),pivot-.166*Math.sin(angle),pink,.03)
-    dot(x,pivot,.033,pink)
-    dot(x,pivot,.016,'#271324')
-    dot(x,pivot,.007,'#fff')
   }
 }
 
@@ -158,7 +138,10 @@ export function render(m) {
       ctx.translate(1,0)
       ctx.scale(-1,1)
     }
-    if(cell) {
+    if(!cell) {
+      ctx.globalAlpha=.8
+      mechanism(m.initial[i],Infinity)
+    } else {
       const {frames,hits,down}=active ? cell.trial : m.route[i]
       const end=active ? Math.min(Math.floor(frame),frames.length-1) : frames.length-1
       path(frames,end,active)
@@ -168,7 +151,8 @@ export function render(m) {
           const elapsed=(f-hits[j].time)/hz
           if(elapsed>=-.09 && elapsed<age) age=elapsed
         }
-        mechanism(p,age)
+        const close=cell.parts.some(other=>other!==p && Math.abs(other.x-p.x)<.22 && Math.abs(other.y-p.y)<.16)
+        mechanism(p,age,close ? .0085 : .011)
       })
       if(!active) {
         for(const f of streams[i]) marble(frames,Math.floor(f))

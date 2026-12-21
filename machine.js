@@ -1,5 +1,5 @@
-import {random,search,transfer} from './search.js?v=9e58fd1366a7'
-import {run,start,hz} from './physics.js?v=6342de0037f0'
+import {random,search,transfer,initialBoard} from './search.js?v=c7d7e3283ddb'
+import {run,start,hz} from './physics.js?v=50c342400f4a'
 
 export const interval=1.6*hz
 
@@ -17,6 +17,7 @@ export class Machine {
     this.rows=rows
     this.total=cols*rows
     this.rng=random(seed)
+    this.initial=initialBoard(this.rng,this.total)
     this.cells=[]
     this.laps=0
     this.balls=[]
@@ -28,7 +29,7 @@ export class Machine {
   }
   build() {
     this.index=this.cells.length
-    this.attempts=search(this.rng,this.cells.at(-1),(this.index+1)%this.cols===0)
+    this.attempts=search(this.rng,this.cells.at(-1),(this.index+1)%this.cols===0,this.initial[this.index])
     this.candidate=0
     this.show(this.attempts[0])
   }

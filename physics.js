@@ -1,15 +1,8 @@
+import {devices,impulse} from './devices.js?v=503ac26a71bd'
 export const hz = 240
 export const radius = .026
 export const start = {x:.125,y:0,vx:0,vy:0}
 const dt = 1/hz
-
-// A preloaded spring or a motorised flipper absorbs most of the rolling
-// velocity. Its normal impulse depends on compression or on tip speed.
-function impulse(p,speed) {
-  const gain = p.kind==='spring' ? 12*p.compression : .13*p.omega
-  const power = gain + .035*speed
-  return [power*Math.cos(p.angle), -power*Math.sin(p.angle)]
-}
 
 // Each one-way rail describes the path of the ball centre. y grows downward.
 export function run(parts,input=start,record=true) {
@@ -33,7 +26,14 @@ export function run(parts,input=start,record=true) {
         rolling=false
         const speed=Math.hypot(vx,vy)
         if(p.stop) vx=0
-        else if(p.kind) [vx,vy]=impulse(p,speed)
+        else if(p.kind!=null) {
+          const dwell=devices[p.kind].dwell
+          if(record) for(let j=0;j<dwell;j++) frames.push({x,y,index,rolling:false})
+          time+=dwell
+          const launch=impulse(p,speed)
+          vx=launch[0]
+          vy=launch[1]
+        }
         hits.push({time,speed})
         index++
       }

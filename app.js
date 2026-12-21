@@ -1,6 +1,8 @@
-import {hz} from './physics.js?v=6342de0037f0'
-import {render} from './draw.js?v=4fb5ac6213fe'
-import {Machine,dimensions} from './machine.js?v=6399b112261a'
+import {devices} from './devices.js?v=503ac26a71bd'
+import {paint} from './paint.js?v=faa63b28ba98'
+import {hz} from './physics.js?v=50c342400f4a'
+import {render} from './draw.js?v=eae389ebc426'
+import {Machine,dimensions} from './machine.js?v=29eea5da612b'
 
 const $=selector=>document.querySelector(selector)
 const canvas=$('canvas')
@@ -32,7 +34,7 @@ function setPaused(value) {
 $('#play').onclick=()=>setPaused(!paused)
 $('#reset').onclick=()=>restart(true)
 window.addEventListener('keydown',e=>{
-  if(e.code==='Space' && !e.repeat && !e.target.closest('button')) {
+  if(!catalog.open && e.code==='Space' && !e.repeat && !e.target.closest('button')) {
     e.preventDefault()
     setPaused(!paused)
   }
@@ -73,7 +75,7 @@ function note(frequency) {
 }
 
 function hitNote(part,index) {
-  const frequency=part.kind==='spring'?660:part.kind==='paddle'?440:330
+  const frequency=[660,440,523,784,494,392,587,698][devices[part.kind]?.family] ?? 330
   note(frequency*2**((index%5)/12))
 }
 
@@ -81,6 +83,8 @@ function update() {
   const {total,cells,laps,playing,index,candidate,current,frame}=machine
   canvas.dataset.laps=laps
   canvas.dataset.balls=machine.balls.length
+  $('#device').textContent=devices[machine.initial[index].kind].name
+  $('#device').hidden=!!playing
   $('#mode').textContent=paused?'一時停止':playing?'通し運転':'組み立て中'
   $('#count').textContent=cells.length+' / '+total
   $('progress').value=cells.length
@@ -117,6 +121,27 @@ function tick(t) {
   last=t
   requestAnimationFrame(tick)
 }
+
+const catalog=$('#catalog')
+for(const [kind,device] of devices.entries()) {
+  const item=document.createElement('span')
+  const icon=document.createElement('canvas')
+  icon.width=96
+  icon.height=96
+  const ctx=icon.getContext('2d')
+  ctx.translate(48,20)
+  ctx.scale(3.4,3.4)
+  paint(ctx,kind,Infinity)
+  item.append(icon,device.name)
+  $('#list').append(item)
+}
+let resume=false
+$('#guide').onclick=()=>{
+  resume=!paused
+  setPaused(true)
+  catalog.showModal()
+}
+catalog.onclose=()=>{if(resume) setPaused(false)}
 
 window.addEventListener('resize',()=>render(machine))
 restart()
