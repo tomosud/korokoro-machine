@@ -8,7 +8,7 @@
 
 ## 1. いまの状態
 
-- 段階5。可変グリッドと再現テストを追加。private、Pages 未設定。
+- 段階0〜6を実装。GitHub Pages の配信元は main 直下。公開先は [コロコロマシン](https://tomosud.github.io/korokoro-machine/)。
 - main / tomosud/korokoro-machine、コミットは alta 本体、push は alta スキルを使用。
 - 設計と実測値は [docs/decisions.md](docs/decisions.md) を参照。
 
@@ -47,31 +47,14 @@
 - 実装開始・public 化と Pages 公開は承諾済み。20回中18回以上で完成。試行を抜粋表示し測定は高速化する。
 - 黒背景、色分けした細い線、発光する球、音は初期オフで切替式。PC向け。1マスに小さな装置を複数置き、完成後は同じ経路を繰り返す。
 
-## 6. 環境メモ
+## 4. 起動・確認
 
-### alta
+[README.md](README.md) に起動手順と再現方法を記載。更新時は Node の回帰テストに加えて、ブラウザで探索、折り返し、通し運転と操作を確認する。SPEC.md の [確定] は維持する。過去の「未着手」「private」という記述は仕様策定時のもの。
 
-依頼者自作の GitHub Desktop 派生アプリ。リポジトリの登録・作成・push に使う。
-Claude Code では `alta` スキルから使える。直接呼ぶ場合：
+## 5. リポジトリの操作
 
-```bash
-python3 ~/.claude/skills/alta/alta.py commands
-```
+個人アカウント tomosud を使用。alta スキルの `commands` で最新の操作を確認する。今回の API はコミットに未対応なので alta 本体で対象ファイルを確認し日本語でコミットした。push は依頼されたときのみ alta スキルの `git.push` を使う。認証トークンは表示しない。
 
-```bash
-python3 ~/.claude/skills/alta/alta.py git.push '{"path":"/Users/tomohisaoda/Documents/GitHub/korokoro-machine"}'
-```
+## 6. この文書の保守
 
-- アカウントは2つ。**個人は `tomosud`**、会社は `oda-vs-studio`。このリポジトリは個人側。
-- push など外部へ出る操作は、依頼者が頼んだときだけ行う。
-- `~/.to_gitdesktop_alta/control.json` のトークンを表示したり外へ渡したりしない。
-
-### コミット
-
-- コミットメッセージは日本語。
-- これまでのコミット：仕様書の追加、この引き継ぎ文書の追加。
-
-## 7. この文書の保守
-
-作業の区切りごとに §1「いまの状態」と §3「決めたこと・決めていないこと」を更新する。
-設計判断の詳細は `docs/decisions.md` に書き、ここには要約だけを置く。
+作業の区切りごとに §1 と §3 を更新する。判断の詳細は docs/decisions.md に記録する。

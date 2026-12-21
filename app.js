@@ -1,19 +1,107 @@
-import {draw,grid} from './draw.js'
+import {render} from './draw.js'
 import {Machine,dimensions} from './machine.js'
-const canvas=document.querySelector('canvas')
-const {cols,rows}=dimensions(canvas.clientWidth,canvas.clientHeight)
-const machine=new Machine(Number(new URLSearchParams(location.search).get('seed')||Date.now()),cols,rows)
-let last=0
+
+const $=selector=>document.querySelector(selector)
+const canvas=$('canvas')
+let machine, last=0, speed=1, paused=false, audio, sound=false
+
+function restart(fresh=false) {
+  const url=new URL(location.href)
+  const seed=url.searchParams.get('seed')
+  const number=fresh || !/^\d{1,10}$/.test(seed) ? crypto.getRandomValues(new Uint32Array(1))[0] : Number(seed)>>>0
+  const {cols,rows}=dimensions(canvas.clientWidth,canvas.clientHeight)
+  machine=new Machine(number,cols,rows)
+  url.searchParams.set('seed',number)
+  history.replaceState(null,'',url)
+  $('progress').max=machine.total
+  setPaused(false)
+}
+
+function setPaused(value) {
+  paused=value
+  const play=$('#play')
+  play.querySelector('path').setAttribute('d',paused?'M8 5l10 7-10 7z':'M8 6v12M16 6v12')
+  const label=paused?'再開':'一時停止'
+  play.title=label+'（スペース）'
+  play.setAttribute('aria-label',label)
+  update()
+}
+
+$('#play').onclick=()=>setPaused(!paused)
+$('#reset').onclick=()=>restart(true)
+window.addEventListener('keydown',e=>{
+  if(e.code==='Space' && !e.repeat && !e.target.closest('button')) {
+    e.preventDefault()
+    setPaused(!paused)
+  }
+})
+for(const button of document.querySelectorAll('#speed button')) {
+  button.onclick=()=>{
+    $('#speed [aria-pressed=true]').setAttribute('aria-pressed',false)
+    button.setAttribute('aria-pressed',true)
+    speed=parseInt(button.textContent,10)
+  }
+}
+$('#full').hidden=!document.fullscreenEnabled
+$('#full').onclick=()=>document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()
+document.addEventListener('fullscreenchange',()=>{
+  const name=document.fullscreenElement?'全画面を終了':'全画面'
+  $('#full').title=name
+  $('#full').setAttribute('aria-label',name)
+})
+$('#sound').onclick=async()=>{
+  audio??=new AudioContext()
+  await audio.resume()
+  sound=!sound
+  $('#sound').setAttribute('aria-pressed',String(sound))
+  $('#sound').title=sound?'音をオフ':'音をオン'
+  $('#waves').setAttribute('d',sound?'M16 9q3 3 0 6m3-9q6 6 0 12':'m16 10 5 5m0-5-5 5')
+  if(sound) note(660)
+}
+
+function note(frequency) {
+  const osc=audio.createOscillator(), gain=audio.createGain(), t=audio.currentTime
+  osc.frequency.value=frequency
+  gain.gain.setValueAtTime(.0001,t)
+  gain.gain.exponentialRampToValueAtTime(.07,t+.006)
+  gain.gain.exponentialRampToValueAtTime(.0001,t+.18)
+  osc.connect(gain).connect(audio.destination)
+  osc.start(t)
+  osc.stop(t+.2)
+}
+
+function update() {
+  const {total,cells,laps,playing,index,candidate,current,frame}=machine
+  canvas.dataset.laps=laps
+  $('#mode').textContent=paused?'一時停止':playing?'通し運転':'組み立て中'
+  $('#count').textContent=cells.length+' / '+total
+  $('progress').value=cells.length
+  const {trial,wins}=current
+  const end=frame>=trial.frames.length
+  const status=end ? (wins>=18 && trial.ok?'完成':'再調整') : '試行 '+(candidate+1)
+  $('output').value=playing ? (laps+1)+' 周目　 マス '+(index+1)+' / '+total :
+    'マス '+(index+1)+'　 '+status+'　 通過 '+trial.hits.length+'/'+current.parts.length+'　 成功 '+wins+'/20（'+wins*5+'%）'
+  render(machine)
+}
+
 function tick(t) {
-  machine.advance(Math.min(80,t-last)/1000)
+  if(!paused && !document.hidden) {
+    const before=machine.current, frame=machine.frame
+    machine.advance(Math.min(80,t-last)/1000*speed)
+    const {current,index}=machine
+    if(sound) {
+      const hit=current.trial.hits.findIndex(h=>h.time>(before===current?frame:-1) && h.time<=machine.frame)
+      if(hit>=0) {
+        const p=current.parts[hit]
+        note((p.kind==='spring'?660:p.kind==='paddle'?440:330)*2**((index%5)/12))
+      }
+    }
+    update()
+  }
   last=t
-  const {cells,index,current,frame,playing,candidate}=machine
-  canvas.dataset.laps=machine.laps
-  grid(machine.cols,machine.rows)
-  cells.forEach((cell,i)=>{ if(i!==index) draw(cell.parts,null,i,machine.cols) })
-  draw(current.parts,current.trial.frames[Math.floor(frame)],index,machine.cols)
-  document.querySelector('output').value = (playing?'通し運転 ':'組立中 ')+(index+1)+' / '+machine.total+
-    (playing?'':'　試行 '+(candidate+1)+'　'+current.wins+'/20')
   requestAnimationFrame(tick)
 }
+
+window.addEventListener('resize',()=>render(machine))
+restart()
 requestAnimationFrame(tick)
