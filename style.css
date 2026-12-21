@@ -89,9 +89,9 @@ main canvas { cursor:crosshair; touch-action:none; user-select:none }
 .telemetry progress { width:clamp(60px,25vw,340px); height:6px }
 progress::-webkit-progress-value { background:#58e7d1 }
 progress::-moz-progress-bar { background:#58e7d1 }
-.clears { padding:6px 12px; border:1px solid #443340; border-radius:7px; background:#21151f; transition:background .18s }
+.clears { padding:6px 12px; border:1px solid #443340; border-radius:7px; background:#21151f; transition:box-shadow .18s }
 .clears,.clears b { color:#ffa4ce }
-.clears.success { background:#ff90c7; color:#200e17 }
+.clears.success { background:#ff90c7; color:#200e17; box-shadow:0 0 18px #ff90c74d }
 .clears.success b { color:inherit }
 output { color:#ced6db }
 #hint { color:#ffb873 }
@@ -105,4 +105,12 @@ output { color:#ced6db }
 @media(max-width:570px) {
   .telemetry progress { display:none }
   .telemetry { gap:6px }
+}
+
+#learning { max-width:560px }
+#learning strong { color:#ffca62 }
+#learning h3 { margin-top:20px; font-size:16px }
+#learning p { line-height:1.8; color:#c0c9cd }
+@media(max-width:700px) {
+  footer output { font-family:inherit; font-size:12px }
 }

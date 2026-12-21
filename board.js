@@ -1,3 +1,4 @@
+import {Routes} from './routes.js?v=91796816145b'
 import {bag} from './devices.js?v=3b9721d599ce'
 
 // The board holds reception points, never a prescribed route.
@@ -15,9 +16,10 @@ export class Board {
         .filter(j=>j>=0 && j<cols*rows)
       const hand=rng()<.5 ? 1:-1
       return {id,col,row,neighbors,hand,device:null,revision:0,last:-Infinity,
-        incoming:0,arrivals:0,x:col+(id===this.goal ? .5:.5-hand*(.215+.055*rng())),
+        avoid:0,incoming:0,arrivals:0,x:col+(id===this.goal ? .5:.5-hand*(.215+.055*rng())),
         y:row+(id===this.goal ? .52:.30+.07*rng())}
     })
+    this.routes=new Routes(this)
   }
   distance(id) {
     const s=this.slots[id]

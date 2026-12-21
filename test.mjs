@@ -211,3 +211,52 @@ test('only a raised target calls for an upward impulse at the exit',()=>{
   assert.equal(aim(s,m.board.slots[18],b,m.experience).vy,0)
   assert.ok(aim(s,m.board.slots[2],b,m.experience).vy<0)
 })
+
+test('successful deliveries steer the route, failure weakens it, and a blast erases it',()=>{
+  const m=new Machine(1,2,2)
+  const b=m.board,r=b.routes
+  const link=(a,z,hit=true)=>r.record(b.slots[a],b.slots[z],hit)
+  const top=[link(0,1),link(1,3)],bottom=[link(0,2),link(2,3)]
+  r.reward(bottom)
+  r.update()
+  assert.deepEqual(r.path,[0,2,3])
+  // One miss need not invalidate both previously rewarded links.
+  link(0,2,false)
+  r.update()
+  assert.deepEqual(r.path,[0,2,3])
+  link(0,2,false)
+  r.update()
+  assert.deepEqual(r.path,[0,1,3])
+  const express={hops:0,express:true,visits:[0,0,0,0],phase:0}
+  assert.equal(choose(b,b.slots[0],express,0).id,1)
+  r.cut(new Set([1]),0)
+  r.reward(top)
+  r.update()
+  assert.deepEqual(r.path,[0,2,3])
+  assert.equal(choose(b,b.slots[0],express,0).id,2)
+  assert.ok(!r.edges[0].has(1))
+})
+
+test('a player can cut the learned route and divert the next launches',()=>{
+  for(let seed=0;seed<5;seed++) {
+    const m=new Machine(seed,8,5)
+    const {routes,slots}=m.board
+    m.advance(60)
+    const old=routes.path
+    assert.equal(old[0],0)
+    assert.equal(old.at(-1),39)
+    assert.equal(new Set(old).size,old.length)
+    const s=slots[old[Math.floor(old.length/2)]]
+    m.blast(s.col+.5,s.row+.5)
+    assert.equal(s.avoid,3)
+    assert.equal(routes.reroutes,1)
+    assert.ok(!routes.path.includes(s.id))
+    assert.equal(routes.path.at(-1),39)
+    assert.ok(routes.path.every(id=>slots[id].revision===0))
+    m.advance(6)
+    assert.ok(!routes.path.includes(s.id))
+    m.advance(100)
+    assert.equal(s.avoid,0)
+    assert.ok(m.clears>0)
+  }
+})

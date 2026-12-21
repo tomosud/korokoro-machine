@@ -1,6 +1,7 @@
+import {blastRadius} from './machine.js?v=03616e1f189a'
 import {paint} from './paint.js?v=46b603e78f9b'
 import {radius} from './physics.js?v=a3088c3920e0'
-import {active,activeSeconds} from './coverage.js?v=5b67f9aad2ca'
+import {active,activeSeconds} from './coverage.js?v=18eaf37b5b97'
 const canvas=document.querySelector('canvas')
 const ctx=canvas.getContext('2d')
 const lime='#c2fa72', cyan='#58e7d1'
@@ -50,6 +51,13 @@ export function ball(ctx,b,r=radius) {
   ctx.save()
   ctx.translate(b.x,b.y)
   ctx.rotate(b.phase||0)
+  if(b.express && !b.miss) {
+    ctx.strokeStyle='#ffda71'
+    ctx.lineWidth=.009
+    ctx.beginPath()
+    ctx.arc(0,0,r*scale+.023,0,tau)
+    ctx.stroke()
+  }
   ctx.shadowColor=color
   ctx.shadowBlur=8*(dpr||1)
   ctx.strokeStyle=color
@@ -148,11 +156,59 @@ function tile(s,m) {
   ctx.restore()
 }
 
+// A single continuous line is the currently learned route, not a fixed
+// exit per device. Draw it underneath the hardware and bright balls.
+function learnedPath(m) {
+  const {routes,slots}=m.board
+  if(!routes.path.length) return
+  ctx.save()
+  ctx.beginPath()
+  for(const id of routes.path) {
+    const s=slots[id]
+    ctx.lineTo(s.col+.5,s.row+.52)
+  }
+  ctx.lineJoin='round'
+  ctx.lineCap='round'
+  ctx.lineWidth=.103
+  ctx.strokeStyle='#ffc34a28'
+  ctx.stroke()
+  ctx.lineWidth=.033
+  ctx.strokeStyle='#ffc254d9'
+  ctx.stroke()
+  ctx.setLineDash([.06,.94])
+  ctx.lineDashOffset=-m.time*.85
+  ctx.lineWidth=.048
+  ctx.strokeStyle='#fff0b5'
+  ctx.stroke()
+  ctx.restore()
+}
+
+function blastPreview(m) {
+  const p=m.hover
+  ctx.save()
+  for(const s of m.board.slots) {
+    const x=s.col+.5,y=s.row+.5
+    if(s.avoid) {
+      line(x-.08,y-.08,x+.08,y+.08,'#ff9065',.028)
+      line(x-.08,y+.08,x+.08,y-.08,'#ff9065',.028)
+    }
+    if(!p || Math.hypot(x-p.x,y-p.y)>blastRadius) continue
+    ctx.fillStyle='#ff66311c'
+    ctx.fillRect(s.col,s.row,1,1)
+    ctx.strokeStyle=p.id===s.id?'#ff9d65':'#ff8c5c80'
+    ctx.lineWidth=(p.id===s.id?2:1)/size
+    ctx.strokeRect(s.col+.025,s.row+.025,.95,.95)
+  }
+  ctx.restore()
+}
+
 export function render(m) {
   if(canvas.clientHeight<10 || canvas.clientWidth<10) return
   grid(m.cols,m.rows)
+  learnedPath(m)
   for(const s of m.board.slots) tile(s,m)
   markers(m)
+  blastPreview(m)
   const elapsed=m.time-m.lastClear
   if(elapsed<1.2) {
     ctx.save()

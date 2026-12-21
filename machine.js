@@ -1,10 +1,11 @@
-import {Board} from './board.js?v=8a8e0f13e051'
-import {countActive,choose} from './coverage.js?v=5b67f9aad2ca'
+import {Board} from './board.js?v=e4ff99fd6788'
+import {countActive,choose} from './coverage.js?v=18eaf37b5b97'
 import {random,aim} from './search.js?v=cafd05b72621'
 import {aperture,advanceFlight} from './physics.js?v=a3088c3920e0'
 import {effect,onDevice,forkDelay,SPLIT} from './devices.js?v=3b9721d599ce'
 
 export const interval=1.6
+export const blastRadius=1.32
 const dt=1/120
 
 // Choose near-square cells only when starting a board. Resizing preserves it.
@@ -43,7 +44,7 @@ export class Machine {
     const s=this.board.slots[this.board.start]
     const phase=++this.serial*8.4
     this.balls.push({x:s.x,y:0,vx:0,vy:0,ax:0,spin:Math.sin(phase),phase,mass:1,
-      visits:new Uint16Array(this.total),express:this.serial%4===0,hops:0,
+      history:[],visits:new Uint16Array(this.total),express:this.serial%4===0,hops:0,
       trail:[],flight:{dest:s,revision:s.revision,remaining:Math.sqrt(s.y/4)}})
     s.incoming++
   }
@@ -55,6 +56,7 @@ export class Machine {
     if(s.id===this.board.goal) {
       s.last=this.time
       this.laps++
+      this.board.routes.reward(b.history)
       this.lastGoal=this.time
       const n=this.lit
       if(n===this.total) {
@@ -77,6 +79,12 @@ export class Machine {
   }
   release(b,s) {
     const dest=choose(this.board,s,b,this.time)
+    // A blast diverts the next three nearby dispatches. Waiting alone
+    // never restores a shortcut; the sender has to try another option.
+    for(const id of s.neighbors) {
+      const other=this.board.slots[id]
+      if(other.avoid && other!==dest) other.avoid--
+    }
     const plan=aim(s,dest,b,this.experience)
     this.lastTrial=s
     s.device.adjusted=this.time
@@ -98,7 +106,7 @@ export class Machine {
     if(e.kind===SPLIT && !b.split && t>=e.gateAt) {
       b.split=true
       this.balls.push({...b,child:true,express:false,spin:-b.spin,phase:b.phase+Math.PI,
-        visits:b.visits.slice(),trail:[],ride:{...r,delayed:true}})
+        history:b.history.slice(),visits:b.visits.slice(),trail:[],ride:{...r,delayed:true}})
     }
     const p=onDevice(e,t,r.delayed)
     const x=s.x+p.x*s.hand
@@ -119,7 +127,12 @@ export class Machine {
     const intact=dest.revision===f.revision
     if(intact) dest.incoming--
     const source=s && s.revision===f.sourceRevision ? s:null
-    if(intact && Math.abs(b.x-dest.x)<=aperture) {
+    const caught=intact && Math.abs(b.x-dest.x)<=aperture
+    if(source && intact) {
+      const link=this.board.routes.record(source,dest,caught)
+      if(caught) b.history.push(link)
+    }
+    if(caught) {
       this.catch(b,dest,source)
     } else {
       b.miss=true
@@ -140,9 +153,10 @@ export class Machine {
     this.catch(b,s,source)
   }
   blast(x,y) {
-    const radius=1.32
+    const radius=blastRadius
     this.blasts.push({x,y,radius,time:this.time})
     this.changes++
+    const lost=new Set()
     for(const s of this.board.slots) {
       if(Math.hypot(s.col+.5-x,s.row+.5-y)>radius) continue
       for(const b of this.balls) {
@@ -157,7 +171,11 @@ export class Machine {
         if(b.looseFrom===s) b.looseFrom=null
       }
       this.board.remove(s)
+      lost.add(s.id)
     }
+    const center=this.board.slots[Math.floor(y)*this.cols+Math.floor(x)]
+    if(center && center.id!==this.board.start && center.id!==this.board.goal) center.avoid=3
+    this.board.routes.cut(lost,this.time)
   }
   advance(seconds) {
     this.accumulator+=seconds
@@ -179,5 +197,6 @@ export class Machine {
       this.time+=dt
       if(this.blasts.length) this.blasts=this.blasts.filter(e=>this.time-e.time<.78)
     }
+    this.board.routes.update()
   }
 }

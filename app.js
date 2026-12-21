@@ -1,7 +1,7 @@
 import {devices,effect,onDevice,SPLIT,forkDelay,gravity} from './devices.js?v=3b9721d599ce'
 import {paint} from './paint.js?v=46b603e78f9b'
-import {render,ball,pointer} from './draw.js?v=9b8cb606661c'
-import {Machine,dimensions} from './machine.js?v=b2dd9ff9ef28'
+import {render,ball,pointer} from './draw.js?v=eaca2f3e0300'
+import {Machine,dimensions} from './machine.js?v=03616e1f189a'
 
 const $=selector=>document.querySelector(selector)
 const canvas=$('canvas')
@@ -74,19 +74,22 @@ function note(frequency) {
 }
 
 function update() {
-  const {total,lit,laps,clears,time,lastClear,blasts,lastTrial}=machine
+  const {total,lit,laps,clears,time,lastClear,blasts,board}=machine
   $('#count').textContent=lit+' / '+total
   $('progress').value=lit
   $('#laps').textContent=laps
   $('#clears').textContent=clears
   const celebrating=time-lastClear<1.5
   $('.clears').classList.toggle('success',celebrating)
-  $('#mode').textContent=paused?'一時停止':blasts.length?'再構築中':
-    celebrating?'全点灯ゴール！':lit===total?'全マス点灯':lit?'運転中':'組み立て中'
-  const d=lastTrial?.device
-  $('output').value=blasts.length?'球が届くと新しい装置が組み上がります':
-    d && d.wins<18 && time-d.adjusted<.8?devices[d.kind].name+'　調整中 '+d.wins+'/20':
-    lit===total?'全点灯を保ってゴールしよう':'すべてのマスを光らせてゴールしよう'
+  const routes=board.routes,known=routes.path.length>0
+  const cut=time-routes.lastCut<2
+  $('#mode').textContent=paused?'一時停止':celebrating?'全点灯ゴール！':
+    lit===total?'全マス点灯':cut?'迂回中':known?'あと '+(total-lit)+' マス':'学習中'
+  $('output').value=cut?(known?'別の道を見つけました':'新しい道を探しています'):
+    blasts.length?'次の球で組み直します':celebrating?'全マス点灯でゴール成功！':
+    lit===total?'このままゴールへ！':known?'金の道をクリックして暗いマスへ球を回そう':
+    '全マスが光っている間にゴールしよう'
+  canvas.dataset.route=routes.path.join(',')
   canvas.dataset.laps=laps
   canvas.dataset.balls=machine.balls.length
   canvas.dataset.changes=machine.changes
@@ -158,7 +161,7 @@ function preview(t) {
 
 function report() {
   const m=machine
-  $('#summary').textContent='最多同時点灯 '+m.best+'/'+m.total+'　受け渡し '+m.handoffs+' 回　爆破 '+m.changes+' 回'
+  $('#summary').textContent='最多同時点灯 '+m.best+'/'+m.total+'　道を切った回数 '+m.board.routes.reroutes+' 回'
 }
 let resume=false
 for(const [button,dialog] of [['#guide',catalog],['#report',learning]]) {
@@ -170,6 +173,15 @@ for(const [button,dialog] of [['#guide',catalog],['#report',learning]]) {
   }
   dialog.onclose=()=>{if(resume) setPaused(false)}
 }
+canvas.onpointermove=e=>{
+  const p=pointer(machine,e)
+  machine.hover=p.id>=0?p:null
+  if(paused) render(machine)
+}
+canvas.onpointerleave=()=>{
+  machine.hover=null
+  if(paused) render(machine)
+}
 let clickOrigin
 canvas.onpointerdown=e=>{
   clickOrigin=e.button===0 ? pointer(machine,e):null
@@ -180,6 +192,7 @@ canvas.onclick=e=>{
   const origin=clickOrigin
   clickOrigin=null
   if(!origin || p.id<0 || Math.hypot(p.x-origin.x,p.y-origin.y)>.1) return
+  machine.hover=null
   machine.blast(p.x,p.y)
   if(sound) note(81)
   update()
