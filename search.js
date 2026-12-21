@@ -1,67 +1,34 @@
-import {devices,tune} from './devices.js?v=503ac26a71bd'
-import {run,start} from './physics.js?v=50c342400f4a'
+import {bag,effect,flightTime,RANDOM} from './devices.js?v=484c9767cc0d'
+import {run,start} from './physics.js?v=22d55b27b875'
 
 export function random(seed) {
   let s=seed>>>0
-  return () => {
-    s=(Math.imul(s,1664525)+1013904223)>>>0
-    return s/4294967296
-  }
+  return () => ((s=(Math.imul(s,1664525)+1013904223)>>>0)/4294967296)
 }
 
-const pick=rng=>Math.floor(rng()*devices.length)
-
-function starter(rng,kind=pick(rng)) {
-  const x=.35+.35*rng(), y=.21+.53*rng()
-  const left=Math.max(.27,x-.12-.07*rng())
-  return {x,y,left,height:y-.035-.055*rng(),kind,initial:true,
-    angle:1.1,setting:tune(kind,1,.7)}
+function starter(rng,kind=bag[Math.floor(rng()*bag.length)]) {
+  const x=.415+.12*rng()
+  const y=kind===RANDOM ? .43+.095*rng() : .285+.23*rng()
+  return {x,y,kind,initial:true}
 }
 
-// Shuffle each set so even small boards show a wide range of devices.
 export function initialBoard(rng,total) {
-  const bag=[]
+  const deck=[]
   return Array.from({length:total},()=>{
-    if(!bag.length) bag.push(...devices.keys())
-    return starter(rng,bag.splice(Math.floor(rng()*bag.length),1)[0])
+    if(!deck.length) deck.push(...bag)
+    return starter(rng,deck.splice(Math.floor(rng()*deck.length),1)[0])
   })
 }
 
-function layout(rng,down,initial) {
-  const x=down ? .85+.05*rng() : .81+.045*rng()
-  const y=.57+.12*rng()
-  return [
-    {left:.015,x:.235+.015*rng(),height:.475,y:.52+.05*rng()},
-    initial,
-    {left:Math.max(initial.x+.025,x-.21),x,y,height:y-.065-.12*rng(),down}
-  ]
-}
-
-// Use the actual incoming speed at a failed transfer to size a new actuator.
-function aim(parts,i,speed,rng,precise) {
-  const p=parts[i], next=parts[i+1]
-  if(p.down) return {...p,stop:true}
-  const x=next ? next.left+.45*(next.x-next.left) : 1
-  const y=next ? next.height+.45*(next.y-next.height) : .32
-  const t=next ? .365+.055*rng() : .36+.02*rng()
-  const u=(x-p.x)/t, v=(p.y-y)/t+4*t
-  const power=Math.hypot(u,v)*(precise ? 1 : .68+.62*rng())
-  const kind=p.kind ?? pick(rng)
-  return {...p,kind,angle:Math.atan2(v,u),setting:tune(kind,speed,power)}
-}
-
-function score(r) {
-  return r.hits.length*5 + r.x - Math.abs(r.y-.32) + (r.ok?10:0)
-}
-
 export function transfer(r) {
-  if(r.down) return {x:1-r.x,y:0,vx:-r.vx,vy:r.vy}
-  return {x:0,y:r.y,vx:r.vx,vy:r.vy}
+  return r.down ? {x:1-r.x,y:0,vx:-r.vx,vy:r.vy,mass:r.mass,spin:r.down?-r.spin:r.spin}
+    : {x:0,y:r.y,vx:r.vx,vy:r.vy,mass:r.mass,spin:r.down?-r.spin:r.spin}
 }
 
-export function search(rng,previous,down=false,initial=starter(rng)) {
+function sample(rng,previous) {
   const samples=previous?.results.filter(r=>r.ok)
-  const inputs=samples ? Array.from({length:20},(_,i)=>{
+  return Array.from({length:20},(_,i)=>{
+    if(!samples) return i ? {...start,x:start.x+(rng()-.5)*.05,vx:(rng()-.5)*.06} : start
     const input=transfer(samples[i%samples.length])
     if(i) {
       input[previous.trial.down?'x':'y']+=(rng()-.5)*.008
@@ -69,39 +36,104 @@ export function search(rng,previous,down=false,initial=starter(rng)) {
       input.vy+=(rng()-.5)*.012
     }
     return input
-  }) : initialInputs(rng)
-  return solve(rng,inputs,down,initial)
+  })
 }
 
-function initialInputs(rng) {
-  return Array.from({length:20},(_,i)=>i===0 ? start : ({
-    ...start, x:start.x+(rng()-.5)*.05,vx:(rng()-.5)*.06
-  }))
+// Keep an elite for each mechanism and arc class, plus a small replay buffer
+// of the actual paddle deflections that lost balls during live operation.
+export class Memory {
+  elites=new Map()
+  shocks=[]
+  remember(shock) {
+    // Survivors selected before this failure have no evidence for the new
+    // impact. Retain their genes, discount their untested durability bonus.
+    for(const elite of this.elites.values()) elite.reward=Math.max(100,elite.reward-12)
+    this.shocks.push(shock)
+    if(this.shocks.length>6) this.shocks.shift()
+  }
+  learn(kind,candidate) {
+    const key=kind+':'+candidate.lane
+    const old=this.elites.get(key)
+    if(!old || candidate.reward>old.reward) {
+      const {genes,reward}=candidate
+      this.elites.set(key,{genes,reward})
+    }
+  }
 }
 
-function solve(rng,inputs,down,initial) {
-  let parts=down ? [{...initial,down}] : [initial]
-  let best=null
-  const attempts=[]
-  for(let step=0;step<12;step++) {
-    // Try the original device alone, then fit an approach and an exit to it.
-    if(step===1 || step===8) parts=layout(rng,down,initial)
-    const trial=run(parts,inputs[0])
-    const results=inputs.map(input=>run(parts,input,false))
-    const wins=results.filter(r=>r.ok).length
-    const attempt={parts,trial,wins,results}
-    attempts.push(attempt)
-    if(step===0) continue
-    if(wins>=18 && trial.ok) return attempts
-    if(!best || score(trial)>score(best.trial)) best=attempt
-    // Repair the earliest missed catch, not merely the last launch.
-    const reached=Math.min(...best.results.map(r=>r.hits.length))
-    const i=step>=8 ? step-8 : Math.max(0,reached-1)
-    if(step>=8) best=attempt
-    if(i>=best.parts.length || !best.trial.hits[i]) break
-    parts=best.parts.slice()
-    const retries=attempts.filter(a=>a.trial.hits.length===i+1).length
-    parts[i]=aim(parts,i,best.trial.hits[i].speed,rng,retries>=2 || step>=8)
+export function deflect(parts,shock) {
+  const [first,...rest]=parts
+  const loss=shock*(1-first.brace*.73)
+  return [{...first,u:first.u*(1-loss),v:first.v*(1-loss*.61),bent:loss},...rest]
+}
+
+function assemble(p,down,mass,g,old) {
+  const first={x:.247,y:.56,left:.015,height:.475,motor:'paddle',brace:g.brace}
+  const last=old?.parts[2] ?? {x:down ? .875:.832,y:.766,height:.62,left:.65,down,
+    stop:down,motor:down?null:'spring',u:.168/.406,v:(.766-.32)/.406+4*.406}
+  first.u=(p.x+g.aim-first.x)/g.t
+  first.v=(first.y-p.y)/g.t+4*g.t
+  const e=effect(p.kind,mass)
+  const targetX=.765, targetY=last.height+(last.y-last.height)*(targetX-last.left)/(last.x-last.left)
+  const dx=targetX-p.x-e.dx,dy=targetY-p.y-e.dy
+  const drive=g.speed*dx/flightTime(dy,e.vy)
+  return [first,{...p,drive,target:{dx,dy},factor:g.speed},last]
+}
+
+function evaluate(parts,inputs,choice) {
+  const trial=run(parts,inputs[0],true,choice)
+  const results=inputs.map((input,i)=>run(parts,i?{...input,spin:(i%5-2)/2}:input,false,(choice+i)%5))
+  const wins=results.filter(r=>r.ok).length
+  return {parts,trial,wins,results}
+}
+
+const clamp=(n,a,b)=>Math.max(a,Math.min(b,n))
+function breed(rng,lane,parent,exact,repair) {
+  const jitter=scale=>(rng()-.5)*scale
+  const t=lane ? .441 : .335
+  return {
+    t:exact?t:clamp((parent?.t??t)+jitter(.045),t-.035,t+.035),
+    aim:exact?-.077:clamp((parent?.aim??-.093)+jitter(parent ? .082:.26),-.198,.061),
+    speed:exact?1:clamp((parent?.speed??1)+jitter(parent ? .3:1.36),.38,1.74),
+    brace:repair ? .85+jitter(.24) : clamp((parent?.brace??.22)+jitter(.36),0,.84)
+  }
+}
+
+export function search(rng,previous,down=false,initial=starter(rng),memory=new Memory(),old=null) {
+  const inputs=sample(rng,previous), kind=initial.kind
+  const first=old?.parts ?? (down ? [{...initial,down}] : [initial])
+  const attempts=[evaluate(first,inputs,2)]
+  const shocks=memory.shocks.length ? memory.shocks : [.12,.26]
+  const local=[]
+  // Try inherited designs, mutate, then include a ballistic reference.
+  // Display the improvements, while 20-shot batches run off-screen.
+  for(let generation=0;generation<3;generation++) {
+    const batch=[]
+    for(let lane=0;lane<2;lane++) {
+      const inherited=memory.elites.get(kind+':'+lane)
+      const parent=local[lane]?.genes ?? inherited?.genes
+      const genes=breed(rng,lane,parent,generation===2,!!old)
+      const parts=assemble(initial,down,inputs[0].mass,genes,old)
+      const a=evaluate(parts,inputs,Math.floor(rng()*5))
+      const survived=shocks.filter((s,i)=>run(deflect(parts,s),inputs[0],false,i%5).ok).length
+      const progress=a.results.reduce((n,r)=>n+r.hits.length,0)/60
+      // Coverage is a one-time gain. A repair only recovers the lost point.
+      const covered=Number(a.wins>=18 && a.trial.ok)
+      const reward=Math.round(100*covered+45*a.wins/20+30*survived/shocks.length+
+        8*progress+12/(1+a.trial.energy/10)+5*(1-genes.brace))
+      Object.assign(a,{genes,lane,reward,survived,stress:shocks.length,inherited:!!inherited})
+      batch.push(a)
+      if(!local[lane] || reward>local[lane].reward) local[lane]=a
+    }
+    const admissible=a=>a.wins>=18 && a.trial.ok && [0,1,2,3,4].every(k=>
+      run(a.parts,{...inputs[0],spin:(k-2)/2},false,k).ok)
+    batch.sort((a,b)=>Number(admissible(b))-Number(admissible(a)) || b.reward-a.reward)
+    const next=batch[0]
+    attempts.push(next)
+    if(admissible(next)) {
+      for(const a of batch.filter(admissible)) memory.learn(kind,a)
+      return attempts
+    }
   }
   throw new Error('探索上限に到達')
 }

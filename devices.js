@@ -1,33 +1,37 @@
-// Each actuator converts a setting into an impulse on contact. The four
-// designs within a family differ in gearing, dwell and incoming energy retained.
-const families=[
-  // colour, setting scale, exponent, carry, dwell (ticks), variants
-  ['#ffb458',12,1,.035,6, ['コイルバネ','二連バネ','板バネ','トランポリン']],
-  ['#ff86bd',.13,1,.065,2, ['パドル','シーソー','ハンマー','投石器']],
-  ['#b29aff',.085,1,.09,3, ['羽根車','歯車','フライホイール','星形ローター']],
-  ['#68efd1',2,.5,.018,9, ['エアノズル','ふいご','送風ファン','噴射タービン']],
-  ['#ff8272',1.6,2,.012,4, ['馬蹄磁石','電磁コイル','反発磁石','磁気レール']],
-  ['#fbdf76',2.4,.5,.02,8, ['ピストン','パンタグラフ','伸縮シリンダー','油圧ジャッキ']],
-  ['#64aaff',1,1,.11,5, ['ローラー','ベルトコンベア','二輪カタパルト','回転ドラム']],
-  ['#9ae879',6,1.5,.048,7, ['弓','スリング','ゴム膜','クロスゴム']]
+export const devices=[
+  {name:'天秤',color:'#ffbf63',text:'球が乗ると腕が傾き、反対側の重りが上がる。傾いた腕を伝って球が転がる。'},
+  {name:'ベルトコンベア',color:'#55e3cf',text:'回るローラーが球を水平に運ぶ。出口ではベルトの速さで飛び出す。'},
+  {name:'分裂ゲート',color:'#ff86c1',text:'球が2つに分かれる。桃色の球は空白を狙ってマスを飛び越える。'},
+  {name:'乱反射バンパー',color:'#b497ff',text:'一球ごとに反射角が変わる。飛び出した球も別の仕掛けに当たる。'},
+  {name:'重量プレス',color:'#ff865c',text:'球の質量を2倍にする。同じ力で押しても大きな橙色の球は低く飛ぶ。'},
+  {name:'軽量リング',color:'#74d9ff',text:'球の質量を半分にする。中空の水色の球は同じ力でも高く飛ぶ。'}
 ]
+export const BALANCE=0, BELT=1, SPLIT=2, RANDOM=3, HEAVY=4, LIGHT=5
+export const bag=[BALANCE,BELT,BALANCE,BELT,SPLIT,RANDOM,HEAVY,LIGHT]
+export const hz=240
+export const angles=[-.18,-.54,-.95,-1.37,-1.73]
 
-export const devices=families.flatMap(([color,scale,exponent,carry,dwell,names],family)=>
-  names.map((name,variant)=>({
-    name,color,family,variant,exponent,
-    scale:scale*[1,1.35,.8,1.15][variant],
-    carry:carry*[1,.72,1.1,.9][variant],
-    dwell:dwell+[0,4,2,6][variant]
-  }))
-)
-
-export function tune(kind,speed,power) {
-  const d=devices[kind]
-  return (Math.max(.001,power-d.carry*speed)/d.scale)**(1/d.exponent)
+// Motion on a device is shared by the search, playback, and loose balls.
+// The weight gates both apply the same vertical impulse, Δv = J / m.
+export function effect(kind,mass=1,choice=2) {
+  switch(kind) {
+    case BALANCE: return {dx:.145,dy:.055,vy:.32,mass,ticks:Math.round(110/Math.sqrt(mass))}
+    case BELT: return {dx:.15,dy:0,vy:0,mass,ticks:94}
+    case SPLIT: return {dx:.115,dy:-.078,vy:-.66,mass,ticks:52}
+    case RANDOM: return {dx:0,dy:0,vy:angles[choice]/Math.sqrt(Math.max(1,mass)),mass,ticks:26}
+    case HEAVY: return {dx:.083,dy:0,vy:-.65/2,mass:2,ticks:65}
+    case LIGHT: return {dx:.083,dy:0,vy:-.65/.5,mass:.5,ticks:65}
+  }
 }
 
-export function impulse(p,speed) {
-  const d=devices[p.kind]
-  const power=d.scale*p.setting**d.exponent+d.carry*speed
-  return [power*Math.cos(p.angle),-power*Math.sin(p.angle)]
+export function onDevice(kind,e,entry,u) {
+  const turn=kind===BALANCE ? (u<.32 ? -.68*Math.sin(u/.32*Math.PI) : Math.min(1,(u-.32)*4)) : 0
+  const progress=kind===BALANCE ? Math.max(0,(u-.32)/.68)**2 : u
+  const x=entry+(e.dx-entry)*progress
+  const y=kind===BALANCE ? turn*(e.dy/e.dx)*x : e.dy*progress
+  return {x,y,turn}
+}
+
+export function flightTime(dy,vy) {
+  return (Math.sqrt(vy*vy+16*dy)-vy)/8
 }

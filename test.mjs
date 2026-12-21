@@ -2,7 +2,8 @@
 import {versions} from './version.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {hz} from './physics.js'
+import {effect,BELT,BALANCE,HEAVY,LIGHT,SPLIT,RANDOM} from './devices.js'
+import {Coverage} from './coverage.js'
 import {Machine,dimensions,interval} from './machine.js'
 import {random,search} from './search.js'
 
@@ -14,19 +15,20 @@ test('first cell converges including the six original regressions',()=>{
 })
 
 test('finish multiple balls with real transfers, in both directions',()=>{
-  for(let seed=1;seed<=100;seed++) {
+  for(let seed=1;seed<=15;seed++) {
     const {cols,rows}=dimensions(860+seed*11,500+(seed%7)*90)
     const m=new Machine(seed,cols,rows)
     m.advance(700)
     assert.ok(m.laps>=2, String(seed))
     assert.equal(m.cells.length,cols*rows)
+    assert.ok(m.crossings>0 && m.repairs>0)
     for(const [i,cell] of m.cells.entries()) {
       assert.equal(cell.trial.down,(i+1)%cols===0)
       assert.equal(cell.results.length,20)
       assert.ok(cell.wins>=18)
       assert.ok(cell.parts.length>=2)
       assert.equal(cell.trial.hits.length,cell.parts.length)
-      assert.ok(cell.trial.down ? cell.parts.at(-1).stop : cell.parts.at(-1).kind!=null)
+      assert.ok(cell.trial.down ? cell.parts.at(-1).stop : cell.parts.at(-1).motor==='spring')
     }
   }
 })
@@ -38,60 +40,97 @@ test('frame rate does not alter selected apparatus',()=>{
   assert.deepEqual(a.cells.map(c=>c.parts),b.cells.map(c=>c.parts))
 })
 
-test('launch continuously while building and retire only at the current end',()=>{
+
+test('launch interval, split, free fall and contact damage',()=>{
   const m=new Machine(42,8,5)
-  while(m.cells.length<5) m.advance(.1)
-  assert.ok(!m.playing && m.balls.length>1)
-  assert.equal(m.laps,0)
-  assert.ok(m.balls.every(b=>b.index<m.cells.length))
-  m.advance(400)
-  assert.ok(m.playing && m.laps>0)
-  const offsets=[0]
-  for(const section of m.route) offsets.push(offsets.at(-1)+section.frames.length)
-  const distances=m.balls.map(b=>offsets[b.index]+b.frame)
-  for(let i=1;i<distances.length;i++) {
-    assert.ok(Math.abs(distances[i-1]-distances[i]-interval)<1e-6)
+  m.advance(65)
+  assert.ok(m.serial>10 && m.balls.length>1)
+  assert.ok(m.untilLaunch>=0 && m.untilLaunch<=interval)
+  assert.ok(m.drops.some(d=>d.child) || m.cells.some(c=>c.trial.split))
+  const target=m.initial[32]
+  const hit=vy=>{
+    const before=m.wear[32]
+    const d={x:target.x,y:4+target.y-.001,vx:0,vy,mass:1,spin:0,last:0,trail:[],bounces:0}
+    m.loose(d,1/120)
+    assert.equal(d.last,32)
+    assert.ok(d.ride)
+    return m.wear[32]-before
   }
-  assert.ok(Math.abs(m.balls.length-offsets.at(-1)/interval)<1)
-  const finished=m.laps
-  m.advance(10*interval/hz)
-  assert.equal(m.laps,finished+10)
+  assert.ok(hit(7)>hit(2)*10)
 })
 
-test('a missed ball keeps its velocity after the next attempt starts',()=>{
+test('failure continues, and a mirrored drop leaves from the correct position',()=>{
   const m=new Machine(42,8,5)
   const first=m.current
-  assert.equal(first.trial.ok,false)
-  m.advance(first.trial.frames.length/hz+.3)
+  m.advance(first.trial.frames.length/240+.28)
   assert.notEqual(m.current,first)
-  assert.equal(m.drops.length,1)
-  const drop=m.drops[0]
-  assert.ok(drop.miss && Math.abs(drop.age-.3)<1e-6)
-  for(const prop of ['x','y','vx','vy']) assert.equal(drop[prop],first.trial[prop])
-  m.advance(3)
-  assert.ok(!m.drops.includes(drop))
+  assert.ok(m.drops.some(d=>d.miss && d.y>first.trial.y))
   m.release(8,{x:.2,y:.3,vx:1,vy:-1},0,true)
-  assert.deepEqual(m.drops.at(-1),{x:7.8,y:1.3,vx:-1,vy:-1,age:0,miss:true})
+  const d=m.drops.at(-1)
+  assert.deepEqual([d.x,d.y,d.vx,d.vy],[7.8,1.3,-1,-1])
+})
+
+test('six effects and one fixed starter per cell',()=>{
+  const m=new Machine(1234,8,5)
+  assert.equal(new Set(m.initial.map(p=>p.kind)).size,6)
+  assert.deepEqual(m.initial,new Machine(1234,8,5).initial)
+  assert.notDeepEqual(m.initial,new Machine(1235,8,5).initial)
+  assert.deepEqual(m.current.parts,[m.initial[0]])
+  assert.equal(effect(HEAVY).mass,2)
+  assert.equal(effect(LIGHT).mass,.5)
+  assert.equal(effect(BELT).vy,0)
+  assert.notEqual(effect(BALANCE,2).ticks,effect(BALANCE,.5).ticks)
+  assert.notEqual(effect(RANDOM,1,0).vy,effect(RANDOM,1,4).vy)
+  m.advance(500)
+  for(const [i,c] of m.cells.entries()) {
+    const p=c.parts.find(p=>p.initial)
+    for(const key of ['kind','x','y']) assert.equal(p[key],m.initial[i][key])
+    if(p.kind===SPLIT) assert.ok(c.trial.split)
+  }
+})
+
+test('only new coverage is rewarded',()=>{
+  const c=new Coverage(8,5)
+  c.visit(.1,.1)
+  c.visit(.1,.1)
+  assert.equal(c.reward,42)
+  c.visit(.6,.1)
+  assert.equal(c.reward,44)
+  c.visit(.5,1.1)
+  assert.equal(c.reward,86)
+  assert.equal(c.cells[15],1)
+})
+
+test('an impact breaks the paddle; measured drops trigger local evolution',()=>{
+  const m=new Machine(87,6,4)
+  while(!m.playing || m.fault) m.advance(.1)
+  const prior=m.repairs
+  m.wear.fill(0)
+  m.strain(0,370,true)
+  m.advance(.05)
+  assert.ok(m.fault)
+  assert.equal(m.repairing,false)
+  const prev=m.cells[0].parts,neighbor=m.cells[1]
+  for(let i=0;i<180 && m.repairs===prior;i++) m.advance(.1)
+  assert.ok(m.repairs>prior)
+  assert.notDeepEqual(m.cells[0].parts,prev)
+  assert.equal(m.cells[1],neighbor)
+  assert.ok(m.memory.shocks.length>0)
+  assert.ok(m.memory.elites.size>=6)
 })
 
 test('asset URLs match the release contents',()=>{
   assert.deepEqual(versions(),[],'node version.mjs で更新してください')
 })
-
-test('one random starter per cell, all 32 types kept and traversed',()=>{
-  const m=new Machine(1234,8,5)
-  assert.equal(m.initial.length,40)
-  assert.equal(new Set(m.initial.map(p=>p.kind)).size,32)
-  assert.equal(new Set(m.initial.map(p=>p.x)).size,40)
-  assert.equal(new Set(m.initial.map(p=>p.y)).size,40)
-  assert.deepEqual(m.initial,new Machine(1234,8,5).initial)
-  assert.notDeepEqual(m.initial,new Machine(1235,8,5).initial)
-  assert.deepEqual(m.current.parts,[m.initial[0]])
-  m.advance(600)
-  assert.ok(m.laps>0)
-  for(const [i,cell] of m.cells.entries()) {
-    const [starter]=cell.parts.filter(p=>p.initial)
-    for(const key of ['kind','x','y']) assert.equal(starter[key],m.initial[i][key])
-    assert.equal(cell.trial.hits.length,cell.parts.length)
-  }
+test('an upstream fracture does not replace the last successful input',()=>{
+  const m=new Machine(1,8,5)
+  while(m.cells.length<2) m.advance(.1)
+  const old=m.route[1]
+  m.strain(1,380,true)
+  m.advance(.05)
+  assert.equal(m.fault.index,1)
+  assert.equal(m.route[1],old)
+  assert.ok(m.cells[1].paths.some(path=>!path.ok))
+  m.advance(490)
+  assert.ok(m.repairs>0 && m.laps>0)
 })

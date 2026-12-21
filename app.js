@@ -1,8 +1,8 @@
-import {devices} from './devices.js?v=503ac26a71bd'
-import {paint} from './paint.js?v=faa63b28ba98'
-import {hz} from './physics.js?v=50c342400f4a'
-import {render} from './draw.js?v=eae389ebc426'
-import {Machine,dimensions} from './machine.js?v=29eea5da612b'
+import {devices,effect,onDevice,SPLIT} from './devices.js?v=484c9767cc0d'
+import {paint} from './paint.js?v=123a13f44f9c'
+import {hz} from './physics.js?v=22d55b27b875'
+import {render,ball} from './draw.js?v=8f5f99ba0b12'
+import {Machine,dimensions} from './machine.js?v=732c8e40053f'
 
 const $=selector=>document.querySelector(selector)
 const canvas=$('canvas')
@@ -15,6 +15,7 @@ function restart(fresh=false) {
   const number=fresh || !/^\d{1,10}$/.test(seed) ? crypto.getRandomValues(new Uint32Array(1))[0] : Number(seed)>>>0
   const {cols,rows}=dimensions(canvas.clientWidth,canvas.clientHeight)
   machine=new Machine(number,cols,rows)
+  machine.map=$('#heat').getAttribute('aria-pressed')==='true'
   url.searchParams.set('seed',number)
   history.replaceState(null,'',url)
   $('progress').max=machine.total
@@ -34,7 +35,7 @@ function setPaused(value) {
 $('#play').onclick=()=>setPaused(!paused)
 $('#reset').onclick=()=>restart(true)
 window.addEventListener('keydown',e=>{
-  if(!catalog.open && e.code==='Space' && !e.repeat && !e.target.closest('button')) {
+  if(!learning.open && !catalog.open && e.code==='Space' && !e.repeat && !e.target.closest('button')) {
     e.preventDefault()
     setPaused(!paused)
   }
@@ -75,19 +76,29 @@ function note(frequency) {
 }
 
 function hitNote(part,index) {
-  const frequency=[660,440,523,784,494,392,587,698][devices[part.kind]?.family] ?? 330
+  const frequency=[440,523,784,660,247,880][part.kind] ?? 330
   note(frequency*2**((index%5)/12))
 }
 
 function update() {
-  const {total,cells,laps,playing,index,candidate,current,frame}=machine
+  const {total,laps,index,candidate,current,frame,space,fault,stats,working,repairing}=machine
+  const playing=!working
+  $('#area').textContent=(100*space.filled/space.tiles.length).toFixed(1)+'%'
+  $('#seen').textContent=space.count+'/'+total
+  $('#repairs').textContent=machine.repairs
+  $('#score').textContent=machine.score.toLocaleString('ja')
+  $('#event').textContent=fault ?
+    'マス '+(fault.index+1)+'　パドル破損　落下 '+stats[fault.index].filter(Boolean).length+'/'+stats[fault.index].length :
+    playing ? '越境した球の衝突 '+machine.crossings+' 回' :
+    current.genes ? (current.inherited?'学習した設計':'新しい設計')+'　耐衝撃 '+current.survived+'/'+current.stress :
+    '初期装置を試験中'
   canvas.dataset.laps=laps
   canvas.dataset.balls=machine.balls.length
   $('#device').textContent=devices[machine.initial[index].kind].name
   $('#device').hidden=!!playing
-  $('#mode').textContent=paused?'一時停止':playing?'通し運転':'組み立て中'
-  $('#count').textContent=cells.length+' / '+total
-  $('progress').value=cells.length
+  $('#mode').textContent=paused?'一時停止':repairing?'再構築中':playing?'通し運転':'組み立て中'
+  $('#count').textContent=machine.coverage+' / '+total
+  $('progress').value=machine.coverage
   const {trial,wins}=current
   const end=frame>=trial.frames.length
   const status=end ? (wins>=18 && trial.ok?'完成':'再調整') : '試行 '+(candidate+1)
@@ -102,13 +113,13 @@ function tick(t) {
     const seconds=Math.min(80,t-last)/1000*speed
     machine.advance(seconds)
     const {current,index}=machine
-    if(sound && !machine.playing) {
+    if(sound && machine.working) {
       const hit=current.trial.hits.findIndex(h=>h.time>(before===current?frame:-1) && h.time<=machine.frame)
       if(hit>=0) hitNote(current.parts[hit],index)
     } else if(sound && t-lastNote>90) {
       // Keep the chimes distinct even at 10× with many simultaneous hits.
       for(const ball of machine.balls) {
-        const trial=machine.route[ball.index]
+        const trial=ball.trial
         const hit=trial.hits.findIndex(h=>h.time<=ball.frame && h.time>ball.frame-seconds*hz)
         if(hit<0) continue
         hitNote(machine.cells[ball.index].parts[hit],ball.index)
@@ -118,31 +129,75 @@ function tick(t) {
     }
     update()
   }
+  if(catalog.open) preview(t/1000)
   last=t
   requestAnimationFrame(tick)
 }
 
-const catalog=$('#catalog')
-for(const [kind,device] of devices.entries()) {
-  const item=document.createElement('span')
-  const icon=document.createElement('canvas')
-  icon.width=96
-  icon.height=96
-  const ctx=icon.getContext('2d')
-  ctx.translate(48,20)
-  ctx.scale(3.4,3.4)
-  paint(ctx,kind,Infinity)
-  item.append(icon,device.name)
+
+const catalog=$('#catalog'),learning=$('#learning')
+const previews=devices.map(device=>{
+  const item=document.createElement('article'),icon=document.createElement('canvas')
+  icon.width=400
+  icon.height=210
+  const title=document.createElement('strong')
+  title.style.color=device.color
+  title.textContent=device.name
+  const desc=document.createElement('p')
+  desc.textContent=device.text
+  item.append(icon,title,desc)
   $('#list').append(item)
+  return icon.getContext('2d')
+})
+
+function preview(t) {
+  for(const [kind,ctx] of previews.entries()) {
+    const e=effect(kind,1,Math.floor(t/2.6)%5)
+    const u=(t%2.6-.58)/.94
+    const pos=onDevice(kind,e,-.105,Math.min(1,Math.max(0,u)))
+    ctx.setTransform(1,0,0,1,0,0)
+    ctx.clearRect(0,0,400,210)
+    ctx.setTransform(585,0,0,585,200,106)
+    paint(ctx,kind,t,u,u>1?Math.max(0,1-(u-1)*4):pos.turn)
+    const f=(u-1)*.46
+    if(u<0) pos.y=-.56*u*u
+    if(u>1) {
+      pos.x+=f*.62
+      pos.y+=e.vy*f+4*f*f
+    }
+    ball(ctx,{...pos,phase:t*6,mass:u>.5?e.mass:1})
+    if(kind===SPLIT && u>0) ball(ctx,{x:-.105+.20*u,y:.102*u+.07*u*u})
+  }
+}
+
+function report() {
+  const m=machine
+  $('#summary').textContent='装置 '+m.reward+' 点　通過域 '+m.space.reward+' 点　合計 '+m.score+' 点'
+  $('#history').textContent=m.events.join('\n')||'まだ故障はありません'
+  const table=$('#elites')
+  table.replaceChildren()
+  for(const title of ['装置','低い弾道','高い弾道',...devices.flatMap((d,i)=>
+    [d.name,...[0,1].map(lane=>m.memory.elites.get(i+':'+lane)?.reward??'—')])]) {
+    const span=document.createElement('span')
+    span.textContent=title
+    table.append(span)
+  }
 }
 let resume=false
-$('#guide').onclick=()=>{
-  resume=!paused
-  setPaused(true)
-  catalog.showModal()
+for(const [button,dialog] of [['#guide',catalog],['#report',learning]]) {
+  $(button).onclick=()=>{
+    resume=!paused
+    setPaused(true)
+    if(dialog===learning) report()
+    dialog.showModal()
+  }
+  dialog.onclose=()=>{if(resume) setPaused(false)}
 }
-catalog.onclose=()=>{if(resume) setPaused(false)}
-
+$('#heat').onclick=()=>{
+  machine.map=!machine.map
+  $('#heat').setAttribute('aria-pressed',String(machine.map))
+  render(machine)
+}
 window.addEventListener('resize',()=>render(machine))
 restart()
 requestAnimationFrame(tick)

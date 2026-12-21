@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ja" data-version="bb634e86bdff">
+<html lang="ja" data-version="e36796ca3c42">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -19,7 +19,7 @@
   </script>
   <title>コロコロマシン</title>
   <meta name="description" content="小さな仕掛けを試行錯誤でつなぐ、全自動のからくり装置。">
-  <link rel="stylesheet" href="./style.css?v=53d4694d9c79">
+  <link rel="stylesheet" href="./style.css?v=1074e81a67df">
   <link rel="icon" href="./mark.svg?v=9cf6d66fa9ca">
 </head>
 <body>
@@ -44,6 +44,14 @@
       </button>
     </div>
   </header>
+  <section class="telemetry">
+    <button id="heat" aria-pressed="true" title="通った場所を表示・非表示">通過域 <b id="area"></b></button>
+    <span>訪問 <b id="seen"></b></span>
+    <span>報酬 <b id="score"></b></span>
+    <span>再構築 <b id="repairs"></b></span>
+    <span id="event"></span>
+    <button id="report">学習記録</button>
+  </section>
   <main>
     <canvas aria-label="球を左上から蛇行させる自動からくり装置"></canvas>
   </main>
@@ -56,7 +64,7 @@
     <output aria-live="off"></output>
     <div class="legend">
       <span id="device"></span>
-      <button id="guide" aria-haspopup="dialog">装置図鑑　32種</button>
+      <button id="guide" aria-haspopup="dialog">装置図鑑　6種</button>
     </div>
   </footer>
   <dialog id="catalog" aria-labelledby="heading">
@@ -64,9 +72,19 @@
       <h2 id="heading">装置図鑑</h2>
       <button aria-label="閉じる">×</button>
     </form>
-    <p>最初の仕掛けを生かして、前後のレールと打ち出し方を探します。</p>
     <div id="list"></div>
   </dialog>
-  <script type="module" src="./app.js?v=8807f7b355d8"></script>
+  <dialog id="learning" aria-labelledby="learnHeading">
+    <form method="dialog"><h2 id="learnHeading">学習記録</h2><button aria-label="閉じる">×</button></form>
+    <div id="summary"></div>
+    <p>初めて通ったマスに40点、マスを5×5に分けた各区画に2点。薄い緑が球の通った場所です。分裂球は18通りの軌道を比べて空白を狙います。</p>
+    <p>通過できる装置は100点に加え、成功率、衝撃への強さ、消費エネルギーなどを採点。壊れるとその得点を失い、再構築で取り戻します。</p>
+    <h3>受け継ぐ設計の評価点</h3>
+    <div id="elites"></div>
+    <h3>直近の出来事</h3>
+    <div id="history"></div>
+    <p>マス下の線が劣化の目安です。赤枠は故障中。直近6球で2球落ちると、そのマスの組み直しを始めます。</p>
+  </dialog>
+  <script type="module" src="./app.js?v=b6fb9fdb5188"></script>
 </body>
 </html>
