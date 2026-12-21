@@ -36,10 +36,31 @@ function score(r) {
   return r.hits.length*5 + r.x - Math.abs(r.y-.32) + (r.ok?10:0)
 }
 
-export function search(rng) {
-  const inputs=Array.from({length:20},(_,i)=>i===0 ? start : ({
+export function transfer(r) {
+  return {x:0,y:r.y,vx:r.vx,vy:r.vy}
+}
+
+export function search(rng,previous) {
+  const samples=previous?.results.filter(r=>r.ok)
+  const inputs=samples ? Array.from({length:20},(_,i)=>{
+    const input=transfer(samples[i%samples.length])
+    if(i) {
+      input.y+=(rng()-.5)*.008
+      input.vx+=(rng()-.5)*.012
+      input.vy+=(rng()-.5)*.012
+    }
+    return input
+  }) : initialInputs(rng)
+  return solve(rng,inputs)
+}
+
+function initialInputs(rng) {
+  return Array.from({length:20},(_,i)=>i===0 ? start : ({
     ...start, x:start.x+(rng()-.5)*.05,vx:(rng()-.5)*.06
   }))
+}
+
+function solve(rng,inputs) {
   let parts=layout(rng), best=null
   const attempts=[]
   for(let step=0;step<12;step++) {
