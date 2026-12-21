@@ -8,7 +8,7 @@
 
 ## 1. いまの状態
 
-- 段階3。横1行を順に探索し、実際の球で通し運転。private、Pages 未設定。
+- 段階4。8×5マスの蛇行と連続運転を実装。private、Pages 未設定。
 - main / tomosud/korokoro-machine、コミットは alta 本体、push は alta スキルを使用。
 - 設計と実測値は [docs/decisions.md](docs/decisions.md) を参照。
 

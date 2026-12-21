@@ -2,8 +2,10 @@ import {random,search,transfer} from './search.js'
 import {run,start,hz} from './physics.js'
 
 export class Machine {
-  constructor(seed,cols) {
+  constructor(seed,cols,rows) {
     this.cols=cols
+    this.rows=rows
+    this.total=cols*rows
     this.rng=random(seed)
     this.cells=[]
     this.frame=0
@@ -11,7 +13,7 @@ export class Machine {
   }
   build() {
     this.index=this.cells.length
-    this.attempts=search(this.rng,this.cells.at(-1))
+    this.attempts=search(this.rng,this.cells.at(-1),(this.index+1)%this.cols===0)
     this.candidate=0
     this.show(this.attempts[0])
   }
@@ -38,7 +40,7 @@ export class Machine {
         this.show(this.attempts[this.candidate])
       } else {
         this.cells.push(this.current)
-        if(this.cells.length<this.cols) this.build()
+        if(this.cells.length<this.total) this.build()
         else {
           this.playing=true
           this.index=0

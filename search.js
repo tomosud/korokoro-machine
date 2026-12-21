@@ -8,13 +8,14 @@ export function random(seed) {
   }
 }
 
-function layout(rng) {
+function layout(rng,down) {
   const n=rng()<.5 ? 2 : 3
   return Array.from({length:n},(_,i)=>{
     const left=i===0 ? .015 : i/n-.025
     const x=i===n-1 ? .745+.1*rng() : (i+.68+.08*rng())/n
     const height=i===0 ? .475 : .34+.25*rng()
     const y=i===0 ? .52+.05*rng() : i===n-1 ? .57+.12*rng() : height+.07+.075*rng()
+    if(down && i===n-1) return {left,x:.85+.05*rng(),height:Math.min(height,y-.06),y,down}
     return {left,x,height:Math.min(height,y-.06),y}
   })
 }
@@ -22,6 +23,7 @@ function layout(rng) {
 // Use the actual incoming speed at a failed transfer to size a new actuator.
 function aim(parts,i,speed,rng,precise) {
   const p=parts[i], next=parts[i+1]
+  if(p.down) return {...p,stop:true}
   const x=next ? next.left+.45*(next.x-next.left) : 1
   const y=next ? next.height+.45*(next.y-next.height) : .32
   const t=next ? .335+.105*rng() : .36+.02*rng()
@@ -37,21 +39,22 @@ function score(r) {
 }
 
 export function transfer(r) {
+  if(r.down) return {x:1-r.x,y:0,vx:-r.vx,vy:r.vy}
   return {x:0,y:r.y,vx:r.vx,vy:r.vy}
 }
 
-export function search(rng,previous) {
+export function search(rng,previous,down) {
   const samples=previous?.results.filter(r=>r.ok)
   const inputs=samples ? Array.from({length:20},(_,i)=>{
     const input=transfer(samples[i%samples.length])
     if(i) {
-      input.y+=(rng()-.5)*.008
+      input[previous.trial.down?'x':'y']+=(rng()-.5)*.008
       input.vx+=(rng()-.5)*.012
       input.vy+=(rng()-.5)*.012
     }
     return input
   }) : initialInputs(rng)
-  return solve(rng,inputs)
+  return solve(rng,inputs,down)
 }
 
 function initialInputs(rng) {
@@ -60,8 +63,8 @@ function initialInputs(rng) {
   }))
 }
 
-function solve(rng,inputs) {
-  let parts=layout(rng), best=null
+function solve(rng,inputs,down) {
+  let parts=layout(rng,down), best=null
   const attempts=[]
   for(let step=0;step<12;step++) {
     const trial=run(parts,inputs[0])

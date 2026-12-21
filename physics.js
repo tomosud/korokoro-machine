@@ -15,6 +15,7 @@ function impulse(p,speed) {
 export function run(parts,input=start,record=true) {
   let {x,y,vx,vy} = input
   let rolling=false, index=0, time=0
+  const down=!!parts.at(-1).down
   const frames=[], hits=[]
   for (;time<4*hz;time++) {
     if(record) frames.push({x,y,index,rolling})
@@ -31,7 +32,8 @@ export function run(parts,input=start,record=true) {
         y=p.y
         rolling=false
         const speed=Math.hypot(vx,vy)
-        if(p.kind) [vx,vy]=impulse(p,speed)
+        if(p.stop) vx=0
+        else if(p.kind) [vx,vy]=impulse(p,speed)
         hits.push({time,speed})
         index++
       }
@@ -48,7 +50,9 @@ export function run(parts,input=start,record=true) {
       }
     }
   }
-  const ok=index===parts.length && x>=1 && Math.abs(y-.32)<=.07 &&
-    vx>=.32 && vx<=.8 && vy>=.25 && vy<1.25
-  return {frames,hits,ok,x,y,vx,vy,time}
+  const ok=index===parts.length && (down ?
+    y>=1 && Math.abs(x-.875)<.04 && vx===0 && vy>0 :
+    x>=1 && Math.abs(y-.32)<=.07 &&
+    vx>=.32 && vx<=.8 && vy>=.25 && vy<1.25)
+  return {frames,hits,ok,down,x,y,vx,vy,time}
 }

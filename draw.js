@@ -32,12 +32,15 @@ function line(x,y,a,b,color,width=.014) {
   ctx.stroke()
 }
 
-export function draw(parts,ball,col=0,row=0) {
+export function draw(parts,ball,i,cols) {
   ctx.save()
-  ctx.translate(col,row)
+  const row=Math.floor(i/cols)
+  ctx.translate(row%2 ? cols-i%cols : i%cols,row)
+  if(row%2) ctx.scale(-1,1)
   for(const [i,p] of parts.entries()) {
     line(p.left,p.height+radius,p.x,p.y+radius,'#5ae6fc')
     const active=ball?.index===i && ball.rolling
+    if(p.stop) line(p.x+radius,p.y-.1,p.x+radius,p.y+.16,'#5ae6fc',.023)
     if(p.kind==='spring') {
       const dy=active?.04:0
       for(let j=0;j<6;j++) {
