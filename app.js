@@ -1,7 +1,7 @@
 import {devices,effect,onDevice,SPLIT} from './devices.js?v=484c9767cc0d'
 import {paint} from './paint.js?v=ca4df24433a1'
 import {hz} from './physics.js?v=87e3f3e57b21'
-import {render,ball,pointer} from './draw.js?v=ff08c8bb15d9'
+import {render,ball,pointer} from './draw.js?v=6976e3cdf712'
 import {Machine,dimensions} from './machine.js?v=4e6f99221983'
 
 const $=selector=>document.querySelector(selector)

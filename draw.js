@@ -42,13 +42,59 @@ function grid(cols,rows) {
   }
 }
 
-function brackets() {
-  ctx.fillStyle='#c2fa7209'
-  ctx.fillRect(0,0,1,1)
-  for(const x of [0,1]) for(const y of [0,1]) {
-    line(x,y,x+(x?-.105:.105),y,lime,1.8/size)
-    line(x,y,x,y+(y?-.105:.105),lime,1.8/size)
+function cellState(active,stopped,time) {
+  ctx.save()
+  if(active) {
+    const glow=.5+.5*Math.cos(time*4)
+    ctx.fillStyle='rgba(183,255,92,'+(.055+.045*glow)+')'
+    ctx.fillRect(0,0,1,1)
+    ctx.lineWidth=1.6/size
+    ctx.strokeStyle='rgba(194,250,114,'+(.42+.45*glow)+')'
+    ctx.strokeRect(.014,.014,.972,.972)
+    for(const x of [.014,.986]) for(const y of [.014,.986]) {
+      line(x,y,x+(x>.5?-.14:.14),y,lime,3/size)
+      line(x,y,x,y+(y>.5?-.14:.14),lime,3/size)
+    }
+  } else if(stopped) {
+    ctx.beginPath()
+    ctx.rect(0,0,1,1)
+    ctx.clip()
+    for(let i=1;i<16;i++) line(i/8,0,i/8-1,1,'#99a5b713',1/size)
   }
+  ctx.restore()
+
+  // Keep the label upright, clear of the outlet on either side.
+  ctx.save()
+  ctx.translate(.5,.9)
+  const f=Math.min(active ? .135:.112,(active?14:12)/size)
+  ctx.scale(f,f)
+  const w=active?4.55:3.65
+  const color=active?lime:stopped?'#a4adba':'#88b3c9'
+  ctx.beginPath()
+  ctx.roundRect(-w/2,-.66,w,1.32,.3)
+  ctx.fillStyle=active?color:stopped?'#23272c':'#10212c'
+  ctx.fill()
+  ctx.fillStyle=active?'#122103':color
+  ctx.font='bold .88px system-ui,sans-serif'
+  ctx.textBaseline='middle'
+  ctx.textAlign='center'
+  ctx.fillText(active?'構築中':stopped?'停止':'待機',.43,.03)
+  ctx.translate(-w/2+.65,0)
+  if(stopped) {
+    for(const x of [-.16,.16]) line(x,-.22,x,.22,color,.15)
+  } else {
+    ctx.rotate(active?time*4:0)
+    ctx.beginPath()
+    ctx.arc(0,0,.282,0,active?tau*.72:tau)
+    ctx.strokeStyle=ctx.fillStyle
+    ctx.lineWidth=.122
+    ctx.stroke()
+    if(!active) {
+      line(0,0,0,-.15,color,.07)
+      line(0,0,.116,.07,color,.07)
+    }
+  }
+  ctx.restore()
 }
 
 
@@ -241,9 +287,9 @@ export function render(m) {
         ctx.fillRect(j%5*.2,Math.floor(j/5)*.2,.197,.197)
       }
     }
-    if(active) brackets()
+    if(active || !cells[i]) cellState(active,i<0,m.time)
     const failed=m.fault?.index===i?m.fault.part:-1
-    if(cell && (cells[i] || active)) {
+    if(cells[i] || (active && size>=94)) {
       ctx.fillStyle=active?lime:'#70818c'
       ctx.font='500 '+Math.max(.069,10/size)+'px ui-monospace,monospace'
       ctx.fillText(String(i+1).padStart(2,'0'),.055,.935)
@@ -293,7 +339,7 @@ export function render(m) {
     ctx.translate(p.x,p.y)
     if(!cell && phase<0) ctx.globalAlpha=.85
     if(failed===1) ctx.rotate(.23)
-    paint(ctx,p.kind,m.time,phase,turn,back?-1:1,patina(slot.wear[1]))
+    paint(ctx,p.kind,i<0 && phase<0?0:m.time,phase,turn,back?-1:1,patina(slot.wear[1]))
     ctx.restore()
     damage(p.x,p.y+.03,slot.wear[1],failed===1)
     for(const b of list) {
