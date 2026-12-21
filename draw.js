@@ -1,5 +1,5 @@
-import {paint} from './paint.js?v=123a13f44f9c'
-import {radius,hz} from './physics.js?v=22d55b27b875'
+import {paint} from './paint.js?v=ca4df24433a1'
+import {radius,hz} from './physics.js?v=87e3f3e57b21'
 const canvas=document.querySelector('canvas')
 const ctx=canvas.getContext('2d')
 const lime='#c2fa72', cyan='#59daf9'
@@ -52,24 +52,74 @@ function brackets() {
 }
 
 
-function support(p,age) {
+// Dirt, chips and fractures are attached to the individual part, not the cell.
+function patina(wear) {
+  if(wear>=1) return '#ff604a'
+  if(wear>=.78) return '#e37a45'
+  if(wear>=.53) return '#bc9266'
+  if(wear>=.3) return '#a0a6a1'
+  return null
+}
+function damage(x,y,wear,broken) {
+  if(wear<.25 && !broken) return
+  ctx.save()
+  ctx.translate(x,y)
+  for(let i=0;i<Math.min(8,Math.floor(wear*9));i++) {
+    const dx=.065*Math.sin(i*17),dy=.038*Math.cos(i*23)
+    dot(dx,dy,.008,i%2?'#e1b489':'#38291e')
+  }
+  if(wear>.52) {
+    for(const [color,width] of [['#1b0f09',.027],['#ffc792',.009]]) {
+      line(-.015,-.045,.012,-.005,color,width)
+      line(.012,-.005,-.016,.008,color,width)
+      line(-.016,.008,.011,.055,color,width)
+    }
+  }
+  if(broken) {
+    dot(.04,-.088,.051,'#ff533c')
+    line(.017,-.11,.063,-.065,'#240800',.014)
+    line(.063,-.11,.017,-.065,'#240800',.014)
+  }
+  ctx.restore()
+}
+
+function arrow(slot,active) {
+  const v=slot.vertical
+  const color=active?lime:'#b9cec2'
+  ctx.save()
+  ctx.translate(v ? .874:.923,v===1 ? .918:v===-1 ? .082:.32)
+  ctx.rotate(v*Math.PI/2)
+  if(slot.target<0) {
+    dot(0,0,.041,color)
+    dot(0,0,.024,'black')
+  } else {
+    line(-.045,0,.04,0,color,.013)
+    line(.004,-.035,.04,0,color,.013)
+    line(.004,.035,.04,0,color,.013)
+  }
+  ctx.restore()
+}
+
+function support(p,age,wear,broken) {
+  const color=patina(wear)||cyan
   const y=p.y+radius
   const kick=age>=0 && age<.24 ? Math.exp(-age*16) : 0
-  line(p.left,p.height+radius,p.x,y,'#668793',.013)
-  if(p.stop) line(p.x+radius,p.y-.09,p.x+radius,p.y+.12,cyan,.018)
+  line(p.left,p.height+radius,p.x,y,patina(wear)||'#668793',.013)
+  if(p.stop) line(p.x+radius,p.y-.09,p.x+radius,p.y+.12,color,.018)
   if(p.motor==='paddle') {
-    line(p.x-.1,y+.03,p.x+.02,y+(p.bent ? .09:-kick*.06),p.bent?'#ff5747':cyan,.021)
+    line(p.x-.1,y+.03,p.x+.02,y+(p.bent ? .09:-kick*.06),p.bent?'#ff5747':color,.021)
     dot(p.x-.1,y+.03,.023,'#628a99')
     dot(p.x-.1,y+.03,.01,'black')
   }
   if(p.motor==='spring') {
     const yy=y-.03*kick
-    line(p.x-.045,yy,p.x+.045,yy,cyan,.018)
+    line(p.x-.045,yy,p.x+.045,yy,color,.018)
     for(let j=0;j<4;j++) {
       const dx=j%2===0 ? .025:-.025
-      line(p.x+dx,yy+j*.02,p.x-dx,yy+(j+1)*.02,'#618f9e',.011)
+      line(p.x+dx,yy+j*.02,p.x-dx,yy+(j+1)*.02,patina(wear)||'#618f9e',.011)
     }
   }
+  damage(p.x-.03,y+.01,wear,broken)
 }
 
 export function ball(ctx,b,r=radius) {
@@ -155,47 +205,46 @@ export function render(m) {
   const {cols,rows,index,cells,current,frame}=m
   if(canvas.clientHeight<10 || canvas.clientWidth<10) return
   grid(cols,rows)
+  const b=m.board
+  if(index<0) {
+    const {row,col,dir}=b.at(b.start)
+    ball(ctx,{x:col+(dir===1 ? .125:.875),y:row-.12*(1-((m.time-m.intro+.42)/.42)**2),mass:1})
+  }
   const streams=Array.from({length:m.total},()=>[])
   for(const b of m.balls) streams[b.index].push(b)
-  for(let i=0;i<m.total;i++) {
-    const row=Math.floor(i/cols), back=row%2
-    const col=back ? cols-1-i%cols : i%cols
-    const active=m.working && i===index, cell=active?current:cells[i]
+  for(const slot of b.slots) {
+    if(!slot) continue
+    const {row,col,dir}=m.board.at(slot.id),back=dir<0
+    const i=b.order.indexOf(slot.id)
+    const active=m.working && i===index, cell=active?current:cells[i]??slot.cell
     ctx.save()
     ctx.translate(col,row)
     if(m.map) for(let j=0;j<25;j++) {
-      if(m.space.tiles[i*25+j]) {
+      if(m.space.tiles[slot.id*25+j]) {
         ctx.fillStyle='#52ddca10'
         ctx.fillRect(j%5*.2,Math.floor(j/5)*.2,.197,.197)
       }
     }
     if(active) brackets()
-    if(m.fault?.index===i) {
-      ctx.fillStyle='#ff563927'
-      ctx.fillRect(0,0,1,1)
-      ctx.strokeStyle='#ff6747'
-      ctx.lineWidth=.019
-      ctx.strokeRect(.01,.01,.98,.98)
-    }
-    ctx.fillStyle=active?lime:cell?'#70818c':'#444f57'
-    ctx.font='500 '+Math.max(.069,10/size)+'px ui-monospace,monospace'
-    ctx.fillText(String(i+1).padStart(2,'0'),.055,.935)
-    const wear=Math.min(1,m.wear[i])
-    if(wear>.02) {
-      line(.34,.92,.72,.92,'#30373c',.02)
-      line(.34,.92,.34+.38*wear,.92,wear>.8?'#ff7055':wear>.5?'#ffbe61':'#647d89',.02)
+    const failed=m.fault?.index===i?m.fault.part:-1
+    if(cell && (cells[i] || active)) {
+      ctx.fillStyle=active?lime:'#70818c'
+      ctx.font='500 '+Math.max(.069,10/size)+'px ui-monospace,monospace'
+      ctx.fillText(String(i+1).padStart(2,'0'),.055,.935)
     }
     if(back) {
       ctx.translate(1,0)
       ctx.scale(-1,1)
     }
-    const list=streams[i]
+    const list=streams[i]??[]
+    if(!active && !cells[i]) ctx.globalAlpha=i<0 ? .42:.72
+    arrow(slot,active)
     if(active) list.push({trial:current.trial,frame})
-    const p=m.initial[i]
+    const p=slot.device
     if(cell) {
-      const {frames,down}=active ? current.trial : m.route[i]
+      const {frames,down,up}=active ? current.trial : cell.paths[0]
       const end=active ? Math.min(Math.floor(frame),frames.length-1) : frames.length-1
-      trail(frames,end,active)
+      if(active || cells[i]) trail(frames,end,active)
       cell.parts.forEach((part,j)=>{
         if(part.initial) return
         let age=Infinity
@@ -203,10 +252,10 @@ export function render(m) {
           const t=(b.frame-b.trial.hits[j]?.time)/hz
           if(t>=0 && t<age) age=t
         }
-        support(part,age)
+        support(part,age,slot.wear[j],failed===j)
       })
       if(active) {
-        if(down) line(.805,1,.945,1,lime,.016)
+        if(down || up) line(.805,up?0:1,.945,up?0:1,lime,.016)
         else line(1,.25,1,.39,lime,.016)
       }
     }
@@ -220,15 +269,17 @@ export function render(m) {
         turn=t>=1?1-(t-1)/.35:b.trial.frames[Math.floor(b.frame)]?.turn??0
       }
     }
-    for(const d of m.drops) if(d.ride && d.last===i) {
+    for(const d of m.drops) if(d.ride && d.last===slot.id) {
       phase=d.ride.tick/d.ride.e.ticks
       turn=d.turn||0
     }
     ctx.save()
     ctx.translate(p.x,p.y)
     if(!cell && phase<0) ctx.globalAlpha=.85
-    paint(ctx,p.kind,m.time,phase,turn,back?-1:1)
+    if(failed===1) ctx.rotate(.23)
+    paint(ctx,p.kind,m.time,phase,turn,back?-1:1,patina(slot.wear[1]))
     ctx.restore()
+    damage(p.x,p.y+.03,slot.wear[1],failed===1)
     for(const b of list) {
       const frames=b.trial.frames
       if(b.frame<frames.length) marble(frames,Math.floor(b.frame))
@@ -236,6 +287,92 @@ export function render(m) {
     ctx.restore()
   }
   ctx.save()
+  markers(m)
+  explosions(m)
   departures(m)
   ctx.restore()
+}
+
+export function pointer(m,event) {
+  const rect=canvas.getBoundingClientRect()
+  const x=(event.clientX-rect.left-rect.width/2)/size+m.cols/2
+  const y=(event.clientY-rect.top-rect.height/2)/size+m.rows/2
+  const id=x>=0 && x<m.cols && y>=0 && y<m.rows?Math.floor(y)*m.cols+Math.floor(x):-1
+  const handle=id===m.board.start?'start':id===m.board.goal?'goal':null
+  return {x,y,id,handle}
+}
+
+function markers(m) {
+  const b=m.board
+  for(const key of ['start','goal']) {
+    const start=key==='start',color=start?lime:'#ff90c7'
+    const id=m.drag?.key===key && m.drag.id>=0 ? m.drag.id:b[key]
+    const {col,row}=b.at(id)
+    ctx.save()
+    ctx.translate(col,row)
+    const pulse=!start ? Math.max(0,1-(m.time-m.lastGoal)/.65):0
+    ctx.fillStyle=color+(pulse>.25?'33':'0d')
+    ctx.fillRect(0,0,1,1)
+    ctx.lineWidth=(2+4*pulse)/size
+    ctx.strokeStyle=color
+    ctx.strokeRect(.012,.012,.976,.976)
+    const f=Math.min(.137,16/size)
+    ctx.translate(.5,.135)
+    ctx.scale(f,f)
+    ctx.fillStyle=color
+    ctx.beginPath()
+    ctx.roundRect(-2.88,-.77,5.76,1.54,.36)
+    ctx.fill()
+    ctx.fillStyle='#071008'
+    ctx.font='bold .91px system-ui,sans-serif'
+    ctx.textAlign='center'
+    ctx.textBaseline='middle'
+    ctx.fillText(start?'START':'GOAL',.5,0)
+    if(start) {
+      ctx.beginPath()
+      ctx.moveTo(-2.16,-.4)
+      ctx.lineTo(-1.48,0)
+      ctx.lineTo(-2.16,.4)
+      ctx.fill()
+    } else {
+      for(let j=0;j<3;j++) for(let i=0;i<4;i++)
+        if((i+j)%2===0) ctx.fillRect(-2.2+i*.235,-.355+j*.235,.235,.235)
+    }
+    ctx.restore()
+    if(pulse>0) {
+      ctx.save()
+      ctx.translate(col+.5,row+.85)
+      ctx.globalAlpha=pulse
+      ctx.fillStyle=color
+      ctx.font='bold .18px system-ui,sans-serif'
+      ctx.textAlign='center'
+      ctx.fillText('+1',0,-.22*(1-pulse))
+      ctx.restore()
+    }
+  }
+}
+
+function explosions(m) {
+  for(const e of m.blasts) {
+    const t=Math.min(1,(m.time-e.time)/.78)
+    const r=e.radius*(1-(1-t)**3)
+    ctx.save()
+    ctx.translate(e.x,e.y)
+    const color=e.auto?'#ff5440':'#ffb24c'
+    ctx.globalAlpha=(1-t)**2
+    ctx.beginPath()
+    ctx.arc(0,0,Math.max(.12,r),0,tau)
+    ctx.strokeStyle=color
+    ctx.lineWidth=.035
+    ctx.stroke()
+    ctx.fillStyle=color+'37'
+    ctx.fill()
+    ctx.globalAlpha=1-t
+    for(let i=0;i<40;i++) {
+      const a=i*2.4,dist=r*(.3+.85*(i%9)/8)
+      const x=Math.cos(a)*dist,y=Math.sin(a)*dist+t*t*.52
+      line(x*.87,y*.87,x,y,i%3?color:'#ffe7aa',.012+i%4*.006)
+    }
+    ctx.restore()
+  }
 }

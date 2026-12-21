@@ -84,3 +84,13 @@ dialog h3 { font-size:14px; margin-bottom:10px }
   footer {font-size:11px}
   #count,output {font-size:11px}
 }
+
+main canvas { touch-action:none }
+#hint { margin-left:auto; color:#abb5ba }
+#hint span { font-weight:700; color:var(--live) }
+#hint b { font:700 12px system-ui; color:#ff90c7; margin:0 }
+#report { margin-left:0 }
+@media(max-width:1050px) {
+  #event { display:none }
+  .telemetry { gap:10px; flex-wrap:wrap }
+}

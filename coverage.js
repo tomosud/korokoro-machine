@@ -13,7 +13,7 @@ export class Coverage {
   tile(x,y) {
     if(x<0 || y<0 || x>=this.cols || y>=this.rows) return -1
     const row=Math.floor(y),col=Math.floor(x)
-    const cell=row*this.cols+(row%2 ? this.cols-1-col : col)
+    const cell=row*this.cols+col
     return cell*25+Math.floor((y-row)*5)*5+Math.floor((x-col)*5)
   }
   visit(x,y) {

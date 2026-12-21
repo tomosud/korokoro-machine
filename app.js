@@ -1,8 +1,8 @@
 import {devices,effect,onDevice,SPLIT} from './devices.js?v=484c9767cc0d'
-import {paint} from './paint.js?v=123a13f44f9c'
-import {hz} from './physics.js?v=22d55b27b875'
-import {render,ball} from './draw.js?v=8f5f99ba0b12'
-import {Machine,dimensions} from './machine.js?v=732c8e40053f'
+import {paint} from './paint.js?v=ca4df24433a1'
+import {hz} from './physics.js?v=87e3f3e57b21'
+import {render,ball,pointer} from './draw.js?v=719a330b6835'
+import {Machine,dimensions} from './machine.js?v=4e6f99221983'
 
 const $=selector=>document.querySelector(selector)
 const canvas=$('canvas')
@@ -81,24 +81,38 @@ function hitNote(part,index) {
 }
 
 function update() {
-  const {total,laps,index,candidate,current,frame,space,fault,stats,working,repairing}=machine
+  const {total,length,laps,index,candidate,current,frame,space,fault,stats,working,repairing}=machine
   const playing=!working
   $('#area').textContent=(100*space.filled/space.tiles.length).toFixed(1)+'%'
   $('#seen').textContent=space.count+'/'+total
   $('#repairs').textContent=machine.repairs
   $('#score').textContent=machine.score.toLocaleString('ja')
   $('#event').textContent=fault ?
-    'マス '+(fault.index+1)+'　パドル破損　落下 '+stats[fault.index].filter(Boolean).length+'/'+stats[fault.index].length :
+    'マス '+(fault.index+1)+'　'+fault.name+'破損　落下 '+stats[fault.index].filter(Boolean).length+'/'+stats[fault.index].length :
     playing ? '越境した球の衝突 '+machine.crossings+' 回' :
     current.genes ? (current.inherited?'学習した設計':'新しい設計')+'　耐衝撃 '+current.survived+'/'+current.stress :
-    '初期装置を試験中'
+    '到着した球で試験中'
   canvas.dataset.laps=laps
   canvas.dataset.balls=machine.balls.length
-  $('#device').textContent=devices[machine.initial[index].kind].name
+  $('#device').textContent=index<0?'':devices[machine.slot(index).device.kind].name+' '+machine.slot(index).direction
   $('#device').hidden=!!playing
   $('#mode').textContent=paused?'一時停止':repairing?'再構築中':playing?'通し運転':'組み立て中'
-  $('#count').textContent=machine.coverage+' / '+total
+  $('#count').textContent=machine.coverage+' / '+length
+  $('progress').max=length
+  canvas.dataset.start=machine.board.start
+  canvas.dataset.goal=machine.board.goal
+  canvas.dataset.changes=machine.changes
+  canvas.dataset.cols=machine.cols
+  canvas.dataset.rows=machine.rows
+  if(machine.blasts.length) $('#event').textContent=machine.blasts.at(-1).auto?'通過不能 → 自己破壊':'爆破 → 経路を再探索'
   $('progress').value=machine.coverage
+  if(index<0) {
+    if(!machine.blasts.length) $('#event').textContent='スタートから球を投入'
+    $('#mode').textContent=paused?'一時停止':repairing?'再構築中':'準備中'
+    $('output').value=''
+    render(machine)
+    return
+  }
   const {trial,wins}=current
   const end=frame>=trial.frames.length
   const status=end ? (wins>=18 && trial.ok?'完成':'再調整') : '試行 '+(candidate+1)
@@ -198,6 +212,43 @@ $('#heat').onclick=()=>{
   $('#heat').setAttribute('aria-pressed',String(machine.map))
   render(machine)
 }
+let press=null
+canvas.onpointerdown=e=>{
+  if(e.button!==0 || press) return
+  const p=pointer(machine,e)
+  if(p.id<0) return
+  canvas.setPointerCapture(e.pointerId)
+  press={...p,pointerId:e.pointerId,machine}
+}
+canvas.onpointermove=e=>{
+  const p=pointer(machine,e)
+  if(press?.handle && press.machine===machine) {
+    machine.drag={key:press.handle,id:p.id}
+    render(machine)
+  }
+  canvas.style.cursor=press?.handle?'grabbing':p.handle?'grab':p.id<0?'default':'crosshair'
+}
+canvas.onpointerup=e=>{
+  if(!press || e.pointerId!==press.pointerId) return
+  const p=pointer(machine,e)
+  if(press.machine===machine && p.id>=0) {
+    if(press.handle && p.id!==press.id) machine.move(press.handle,p.id)
+    else if(Math.hypot(p.x-press.x,p.y-press.y)<.08) {
+      machine.blast(p.x,p.y)
+      if(sound) note(81)
+    }
+  }
+  cancelPress()
+  update()
+}
+function cancelPress() {
+  press=null
+  machine.drag=null
+  canvas.style.cursor='default'
+  render(machine)
+}
+canvas.onpointercancel=cancelPress
+canvas.onlostpointercapture=()=>{if(press) cancelPress()}
 window.addEventListener('resize',()=>render(machine))
 restart()
 requestAnimationFrame(tick)

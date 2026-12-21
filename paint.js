@@ -1,8 +1,8 @@
 import {devices,BALANCE,BELT,SPLIT,RANDOM,HEAVY} from './devices.js?v=484c9767cc0d'
 
 // Origin at the landing point. Each drawing spans roughly 1/3 of a cell.
-export function paint(ctx,kind,time,progress=-1,turn=0,dir=1) {
-  const {color}=devices[kind]
+export function paint(ctx,kind,time,progress=-1,turn=0,dir=1,tint=null) {
+  const color=tint||devices[kind].color
   const active=progress>=0 && progress<=1
   const press=active ? Math.sin(progress*Math.PI) : 0
   ctx.save()
