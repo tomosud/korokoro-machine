@@ -2,7 +2,7 @@ import {devices,effect,onDevice,SPLIT} from './devices.js?v=484c9767cc0d'
 import {paint} from './paint.js?v=ca4df24433a1'
 import {hz} from './physics.js?v=87e3f3e57b21'
 import {render,ball,pointer} from './draw.js?v=6976e3cdf712'
-import {Machine,dimensions} from './machine.js?v=4e6f99221983'
+import {Machine,dimensions} from './machine.js?v=0add0722a7fa'
 
 const $=selector=>document.querySelector(selector)
 const canvas=$('canvas')
@@ -217,38 +217,66 @@ canvas.onpointerdown=e=>{
   if(e.button!==0 || press) return
   const p=pointer(machine,e)
   if(p.id<0) return
-  canvas.setPointerCapture(e.pointerId)
-  press={...p,pointerId:e.pointerId,machine}
+  e.preventDefault()
+  press={...p,pointerId:e.pointerId,machine,moved:false}
+  if(p.handle) {
+    machine.drag={key:p.handle,id:p.id}
+    canvas.style.cursor='grabbing'
+  }
+  // Window listeners also cover browsers without reliable pointer capture.
+  if(canvas.setPointerCapture) {
+    try {canvas.setPointerCapture(e.pointerId)} catch { /* already released */ }
+  }
 }
-canvas.onpointermove=e=>{
-  const p=pointer(machine,e)
-  if(press?.handle && press.machine===machine) {
-    machine.drag={key:press.handle,id:p.id}
+
+function previewDrag(p) {
+  const drag=machine.drag
+  if(Math.hypot(p.x-press.x,p.y-press.y)>=.08) press.moved=true
+  if(drag) {
+    drag.id=machine.board.dropTarget(drag.key,p.x,p.y,drag.id)
     render(machine)
   }
-  canvas.style.cursor=press?.handle?'grabbing':p.handle?'grab':p.id<0?'default':'crosshair'
 }
-canvas.onpointerup=e=>{
-  if(!press || e.pointerId!==press.pointerId) return
-  const p=pointer(machine,e)
-  if(press.machine===machine && p.id>=0) {
-    if(press.handle && p.id!==press.id) machine.move(press.handle,p.id)
-    else if(Math.hypot(p.x-press.x,p.y-press.y)<.08) {
-      machine.blast(p.x,p.y)
-      if(sound) note(81)
+
+window.addEventListener('pointermove',e=>{
+  if(!press) {
+    if(e.target===canvas) {
+      const p=pointer(machine,e)
+      canvas.style.cursor=p.handle?'grab':p.id<0?'default':'crosshair'
     }
+    return
   }
-  cancelPress()
+  if(press.pointerId!==e.pointerId) return
+  if(!e.buttons || press.machine!==machine) return finishPress()
+  previewDrag(pointer(machine,e))
+},true)
+
+// Some webviews lose capture before dispatching pointerup. Commit the
+// visible preview once. An interrupted click must never cause a blast.
+function finishPress(e) {
+  if(!press || (e && e.pointerId!==press.pointerId)) return
+  const origin=press
+  press=null
+  canvas.style.cursor='default'
+  if(origin.machine!==machine) return
+  const drag=machine.drag
+  machine.drag=null
+  const p=e?.type==='pointerup'?pointer(machine,e):null
+  if(drag) {
+    // A release event can report the original coordinates after a drag.
+    const target=p && p.id!==origin.id ?
+      machine.board.dropTarget(drag.key,p.x,p.y,drag.id):drag.id
+    if(target!==origin.id) machine.move(drag.key,target)
+  } else if(p && p.id>=0 && !origin.moved && Math.hypot(p.x-origin.x,p.y-origin.y)<.08) {
+    machine.blast(p.x,p.y)
+    if(sound) note(81)
+  }
   update()
 }
-function cancelPress() {
-  press=null
-  machine.drag=null
-  canvas.style.cursor='default'
-  render(machine)
-}
-canvas.onpointercancel=cancelPress
-canvas.onlostpointercapture=()=>{if(press) cancelPress()}
+window.addEventListener('pointerup',finishPress,true)
+window.addEventListener('pointercancel',finishPress,true)
+canvas.onlostpointercapture=finishPress
+window.addEventListener('blur',()=>finishPress())
 window.addEventListener('resize',()=>render(machine))
 restart()
 requestAnimationFrame(tick)

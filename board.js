@@ -21,6 +21,13 @@ export class Board {
   at(id) {
     return {row:Math.floor(id/this.cols),col:id%this.cols,dir:this.slots[id]?.dir??1}
   }
+  // Preview and commit the same legal cell, even beyond the canvas edge.
+  dropTarget(key,x,y,last) {
+    const col=Math.max(0,Math.min(this.cols-1,Math.floor(x)))
+    const row=Math.max(0,Math.min(this.rows-1,Math.floor(y)))
+    const id=row*this.cols+col
+    return id===this[key==='start'?'goal':'start'] ? last:id
+  }
   distance(a,b) {
     return Math.abs(a%this.cols-b%this.cols)+Math.abs(Math.floor(a/this.cols)-Math.floor(b/this.cols))
   }

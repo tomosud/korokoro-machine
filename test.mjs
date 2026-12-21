@@ -143,6 +143,21 @@ function checkPath(m) {
     if(m.slot(i-1)) assert.equal(m.slot(i-1).target,b.order[i])
   }
 }
+test('drag previews stay on the board and never overlap the other endpoint',()=>{
+  const m=new Machine(8,8,5),b=m.board
+  const top=b.dropTarget('goal',5.2,-.04,b.goal)
+  assert.equal(top,5)
+  assert.equal(b.dropTarget('goal',.3,.5,top),top)
+  m.move('goal',top)
+  const bottom=b.dropTarget('start',8.1,5.2,b.start)
+  assert.equal(bottom,39)
+  assert.equal(b.dropTarget('start',5.9,.1,bottom),bottom)
+  m.move('start',bottom)
+  m.advance(360)
+  assert.deepEqual([b.start,b.goal],[bottom,top])
+  checkPath(m)
+})
+
 test('blast removes the surrounding five devices, drag preserves coverage and delivery',()=>{
   const m=new Machine(12,8,5)
   m.advance(25)

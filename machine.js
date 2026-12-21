@@ -1,4 +1,4 @@
-import {Board} from './board.js?v=7be94c04ee1b'
+import {Board} from './board.js?v=eca3d0a7bda5'
 import {Coverage} from './coverage.js?v=52e683560c05'
 import {random,search,transfer,Memory,deflect} from './search.js?v=9ef91dee227c'
 import {run,start,hz} from './physics.js?v=87e3f3e57b21'
