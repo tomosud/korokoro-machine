@@ -110,10 +110,37 @@ function marble(frames,end) {
   ctx.shadowBlur=0
 }
 
+// The board canvas stops above the footer. Draw departures in viewport
+// coordinates so even a last-row miss continues to the edge of the window.
+const layer=document.createElement('div')
+layer.setAttribute('aria-hidden','true')
+layer.style.cssText='position:fixed;inset:0;pointer-events:none;overflow:hidden'
+document.body.append(layer)
+
+function departures(m) {
+  const bounds=canvas.getBoundingClientRect()
+  const left=bounds.left+(bounds.width-size*m.cols)/2
+  const top=bounds.top+(bounds.height-size*m.rows)/2
+  const r=radius*size
+  let used=0
+  for(const d of m.drops) {
+    const t=d.age
+    const x=left+size*(d.x+d.vx*t)
+    const y=top+size*(d.y+d.vy*t+4*t*t)
+    if(x < -r || x>innerWidth+r || y>innerHeight+r || y < -r) continue
+    const el=layer.children[used++] ?? layer.appendChild(document.createElement('i'))
+    const color=d.miss?'#ff7665':'#c2fa72'
+    el.style.cssText=`position:absolute;left:0;top:0;border-radius:50%;width:${r*2}px;height:${r*2}px;
+      background:${color};box-shadow:0 0 11px ${color};transform:translate(${x-r}px,${y-r}px)`
+  }
+  while(layer.childElementCount>used) layer.lastChild.remove()
+}
+
 export function render(m) {
   const {cols,rows,index,cells,playing,current,frame}=m
   if(canvas.clientHeight<10 || canvas.clientWidth<10) return
   grid(cols,rows)
+  departures(m)
   const streams=Array.from({length:cells.length},()=>[])
   for(const ball of m.balls) streams[ball.index].push(ball.frame)
   for(let i=0;i<m.total;i++) {
@@ -149,10 +176,9 @@ export function render(m) {
         if(down) line(.805,1,.945,1,lime,.016)
         else line(1,.25,1,.39,lime,.016)
         if(frame<frames.length) marble(frames,end)
-        else {
+        else if(cell.wins>=18 && cell.trial.ok) {
           const {x,y}=frames[end]
-          const color=cell.wins>=18 && cell.trial.ok ? lime : '#ff7665'
-          dot(x,y,radius,color)
+          dot(x,y,radius,lime)
         }
       }
     }

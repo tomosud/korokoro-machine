@@ -56,3 +56,19 @@ test('launch continuously while building and retire only at the current end',()=
   m.advance(10*interval/hz)
   assert.equal(m.laps,finished+10)
 })
+
+test('a missed ball keeps its velocity after the next attempt starts',()=>{
+  const m=new Machine(42,8,5)
+  const first=m.current
+  assert.equal(first.trial.ok,false)
+  m.advance(first.trial.frames.length/hz+.3)
+  assert.notEqual(m.current,first)
+  assert.equal(m.drops.length,1)
+  const drop=m.drops[0]
+  assert.ok(drop.miss && Math.abs(drop.age-.3)<1e-6)
+  for(const prop of ['x','y','vx','vy']) assert.equal(drop[prop],first.trial[prop])
+  m.advance(3)
+  assert.ok(!m.drops.includes(drop))
+  m.release(8,{x:.2,y:.3,vx:1,vy:-1},0,true)
+  assert.deepEqual(m.drops.at(-1),{x:7.8,y:1.3,vx:-1,vy:-1,age:0,miss:true})
+})

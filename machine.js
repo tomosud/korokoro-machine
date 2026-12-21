@@ -20,6 +20,7 @@ export class Machine {
     this.cells=[]
     this.laps=0
     this.balls=[]
+    this.drops=[]
     this.untilLaunch=0
     this.route=[]
     this.frame=0
@@ -46,7 +47,24 @@ export class Machine {
     if(this.cells.length<this.total) this.build()
     else this.playing=true
   }
+  // Leaving a cell ends the measurement, not the motion. Convert from the
+  // local (possibly mirrored) coordinates to board coordinates only once.
+  release(index,exit,elapsed,miss) {
+    const row=Math.floor(index/this.cols), x=index%this.cols+exit.x
+    this.drops.push({
+      x:row%2 ? this.cols-x : x, y:row+exit.y,
+      vx:row%2 ? -exit.vx : exit.vx, vy:exit.vy, age:elapsed/hz, miss
+    })
+  }
   flow(ticks) {
+    for(const drop of this.drops) drop.age+=ticks/hz
+    if(!this.playing) {
+      const {trial,wins}=this.current
+      const left=trial.frames.length-this.frame
+      if((!trial.ok || wins<18) && left>0 && ticks>=left) {
+        this.release(this.index,trial,ticks-left,true)
+      }
+    }
     if(!this.route.length) return
     for(const ball of this.balls) ball.frame+=ticks
     this.untilLaunch-=ticks
@@ -60,6 +78,7 @@ export class Machine {
         ball.index++
         if(ball.index===this.route.length) {
           if(this.playing) this.laps++
+          else this.release(ball.index-1,this.route.at(-1),ball.frame,false)
           return false
         }
       }
@@ -67,6 +86,11 @@ export class Machine {
     })
   }
   advance(seconds) {
+    this.step(seconds)
+    // A generous margin also covers the toolbar below the board.
+    this.drops=this.drops.filter(d=>d.y+d.age*(d.vy+4*d.age)<this.rows+8)
+  }
+  step(seconds) {
     let ticks=seconds*hz
     while(!this.playing) {
       const remaining=this.current.trial.frames.length+hz*.24-this.frame
