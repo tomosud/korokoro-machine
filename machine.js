@@ -1,6 +1,14 @@
 import {random,search,transfer} from './search.js'
 import {run,start,hz} from './physics.js'
 
+// Choose near-square cells only when starting a board. Resizing preserves it.
+export function dimensions(width,height) {
+  const ratio=width/Math.max(1,height)
+  const cols=Math.max(5,Math.min(12,Math.round(Math.sqrt(40*ratio))))
+  const rows=Math.max(3,Math.min(9,Math.round(cols/ratio)))
+  return {cols,rows}
+}
+
 export class Machine {
   constructor(seed,cols,rows) {
     this.cols=cols
@@ -8,6 +16,7 @@ export class Machine {
     this.total=cols*rows
     this.rng=random(seed)
     this.cells=[]
+    this.laps=0
     this.frame=0
     this.build()
   }
@@ -35,6 +44,7 @@ export class Machine {
       const extra=this.frame-duration
       if(this.playing) {
         this.index=(this.index+1)%this.cells.length
+        if(this.index===0) this.laps++
         this.play(this.index===0?start:transfer(this.current.trial))
       } else if(++this.candidate<this.attempts.length) {
         this.show(this.attempts[this.candidate])

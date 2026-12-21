@@ -1,11 +1,14 @@
 import {draw,grid} from './draw.js'
-import {Machine} from './machine.js'
-const machine=new Machine(Number(new URLSearchParams(location.search).get('seed')||Date.now()),8,5)
+import {Machine,dimensions} from './machine.js'
+const canvas=document.querySelector('canvas')
+const {cols,rows}=dimensions(canvas.clientWidth,canvas.clientHeight)
+const machine=new Machine(Number(new URLSearchParams(location.search).get('seed')||Date.now()),cols,rows)
 let last=0
 function tick(t) {
   machine.advance(Math.min(80,t-last)/1000)
   last=t
   const {cells,index,current,frame,playing,candidate}=machine
+  canvas.dataset.laps=machine.laps
   grid(machine.cols,machine.rows)
   cells.forEach((cell,i)=>{ if(i!==index) draw(cell.parts,null,i,machine.cols) })
   draw(current.parts,current.trial.frames[Math.floor(frame)],index,machine.cols)

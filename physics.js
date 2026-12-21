@@ -42,6 +42,15 @@ export function run(parts,input=start,record=true) {
       x+=vx*dt
       y+=vy*dt+4*dt*dt
       vy+=8*dt
+      // Interpolate the boundary crossing instead of carrying step overshoot.
+      if(x>=1 || y>=1) {
+        const back=Math.max(x>=1?(x-1)/vx:0,y>=1?(y-1)/(vy-4*dt):0)
+        x-=vx*back
+        y-=(vy-4*dt)*back
+        vy-=8*back
+        if(x>1-1e-9) x=1
+        if(y>1-1e-9) y=1
+      }
       if(p && x>=p.left && x<=p.x && gap<=0 && y>=p.height+(x-p.left)*slope) {
         y=p.height+(x-p.left)*slope
         vx=(vx+vy*slope)/(1+slope*slope)

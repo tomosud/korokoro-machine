@@ -67,6 +67,13 @@ function solve(rng,inputs,down) {
   let parts=layout(rng,down), best=null
   const attempts=[]
   for(let step=0;step<12;step++) {
+    // A wide pair of catchers provides a bounded recovery path.
+    if(step===8) {
+      parts=[
+        {left:.015,x:.31,height:.475,y:.56},
+        {left:.46,x:down ? .875 : .8,height:.42,y:.61,down}
+      ]
+    }
     const trial=run(parts,inputs[0])
     const results=inputs.map(input=>run(parts,input,false))
     const wins=results.filter(r=>r.ok).length
