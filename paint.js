@@ -1,4 +1,4 @@
-import {devices,BALANCE,BELT,SPLIT,RANDOM,HEAVY} from './devices.js?v=484c9767cc0d'
+import {devices,BALANCE,BELT,SPLIT,RANDOM,HEAVY} from './devices.js?v=8d364fabff18'
 
 // Origin at the landing point. Each drawing spans roughly 1/3 of a cell.
 export function paint(ctx,kind,time,progress=-1,turn=0,dir=1,tint=null) {

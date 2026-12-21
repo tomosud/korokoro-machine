@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ja" data-version="9ed0aec7263d">
+<html lang="ja" data-version="ca56c6a5a6d0">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -19,7 +19,7 @@
   </script>
   <title>コロコロマシン</title>
   <meta name="description" content="小さな仕掛けを試行錯誤でつなぐ、全自動のからくり装置。">
-  <link rel="stylesheet" href="./style.css?v=48a715254f74">
+  <link rel="stylesheet" href="./style.css?v=7704571a3f51">
   <link rel="icon" href="./mark.svg?v=9cf6d66fa9ca">
 </head>
 <body>
@@ -45,26 +45,20 @@
     </div>
   </header>
   <section class="telemetry">
-    <button id="heat" aria-pressed="true" title="通った場所を表示・非表示">通過域 <b id="area"></b></button>
-    <span>訪問 <b id="seen"></b></span>
-    <span>報酬 <b id="score"></b></span>
-    <span>再構築 <b id="repairs"></b></span>
-    <span id="event"></span>
-    <span id="hint">クリックで爆破　<span>START</span>・<b>GOAL</b> はドラッグで移動</span>
-    <button id="report">学習記録</button>
+    <span class="lit">活動中 <b id="count"></b></span>
+    <progress aria-label="今、活動しているマス"></progress>
+    <span>ゴール <b id="laps">0</b></span>
+    <span class="clears">全点灯ゴール <b id="clears">0</b></span>
+    <button id="report" aria-haspopup="dialog">遊び方</button>
   </section>
   <main>
-    <canvas aria-label="球が隣のマスへの経路を決める自動からくり装置"></canvas>
+    <canvas aria-label="球を受け取って渡すとマスが光るからくり装置。クリックで周囲を爆破"></canvas>
   </main>
   <footer>
-    <div class="progress">
-      <strong id="mode">組み立て中</strong>
-      <span id="count"></span>
-      <progress aria-label="現在の経路で完成したマス"></progress>
-    </div>
+    <strong id="mode"></strong>
     <output aria-live="off"></output>
     <div class="legend">
-      <span id="device"></span>
+      <span id="hint">クリックで爆破</span>
       <button id="guide" aria-haspopup="dialog">装置図鑑　6種</button>
     </div>
   </footer>
@@ -76,16 +70,15 @@
     <div id="list"></div>
   </dialog>
   <dialog id="learning" aria-labelledby="learnHeading">
-    <form method="dialog"><h2 id="learnHeading">学習記録</h2><button aria-label="閉じる">×</button></form>
+    <form method="dialog"><h2 id="learnHeading">遊び方</h2><button aria-label="閉じる">×</button></form>
+    <h3>全マスが光っている間にゴールしよう</h3>
+    <p>球は左上の START から連続で発射されます。仕掛けが球を受け取り、別のマスに渡すと4秒間点灯。下の細い線が残り時間です。通り過ぎただけのマスは点灯しません。</p>
+    <p>右下の GOAL が球を回収したとき、全マスが点灯していれば「全点灯ゴール」が1増えます。何度でも狙えます。</p>
+    <h3>流れを変えるには</h3>
+    <p>盤面をクリックすると周囲が爆破されます。次に球が届くと、新しい仕掛けが組み上がります。暗いマスに球が届かないときは、その隣を壊してみましょう。</p>
+    <p>黄色の弧は調整中の印。装置は球ごとに受け渡し先を選び、20回中18回以上の成功を目指して発射を調整します。</p>
     <div id="summary"></div>
-    <p>初めて通ったマスに40点、マスを5×5に分けた各区画に2点。薄い緑が球の通った場所です。分裂球は18通りの軌道を比べて空白を狙います。</p>
-    <p>通過できる装置は100点に加え、成功率、衝撃への強さ、消費エネルギーなどを採点。壊れるとその得点を失い、再構築で取り戻します。</p>
-    <h3>受け継ぐ設計の評価点</h3>
-    <div id="elites"></div>
-    <h3>直近の出来事</h3>
-    <div id="history"></div>
-    <p>部品が傷むと色がくすみ、ひびが入ります。赤い×は破損。故障後の直近6球で2球落ちると、そのマスは自己破壊し、周りのマスも方向を選び直します。ゴールに届かず自己破壊が3回続くと、短い経路を優先します。</p>
   </dialog>
-  <script type="module" src="./app.js?v=e2f9127cf2b4"></script>
+  <script type="module" src="./app.js?v=da7c91a982ce"></script>
 </body>
 </html>

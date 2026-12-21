@@ -1,9 +1,9 @@
 export const devices=[
   {name:'天秤',color:'#ffbf63',text:'球が乗ると腕が傾き、反対側の重りが上がる。傾いた腕を伝って球が転がる。'},
   {name:'ベルトコンベア',color:'#55e3cf',text:'回るローラーが球を水平に運ぶ。出口ではベルトの速さで飛び出す。'},
-  {name:'分裂ゲート',color:'#ff86c1',text:'球が2つに分かれる。桃色の球は空白を狙ってマスを飛び越える。'},
-  {name:'乱反射バンパー',color:'#b497ff',text:'一球ごとに反射角が変わる。飛び出した球も別の仕掛けに当たる。'},
-  {name:'重量プレス',color:'#ff865c',text:'球の質量を2倍にする。同じ力で押しても大きな橙色の球は低く飛ぶ。'},
+  {name:'分裂ゲート',color:'#ff86c1',text:'球を2つに分けて、別々の受け渡し先を探す。分裂は1球につき1度。'},
+  {name:'乱反射バンパー',color:'#b497ff',text:'入ってきた球の回転と速度によって、打ち上げる高さが変わる。'},
+  {name:'重量プレス',color:'#ff865c',text:'球の質量を2倍にする。大きな橙色の球は低い弾道で飛ぶ。'},
   {name:'軽量リング',color:'#74d9ff',text:'球の質量を半分にする。中空の水色の球は同じ力でも高く飛ぶ。'}
 ]
 export const BALANCE=0, BELT=1, SPLIT=2, RANDOM=3, HEAVY=4, LIGHT=5
@@ -30,8 +30,4 @@ export function onDevice(kind,e,entry,u) {
   const x=entry+(e.dx-entry)*progress
   const y=kind===BALANCE ? turn*(e.dy/e.dx)*x : e.dy*progress
   return {x,y,turn}
-}
-
-export function flightTime(dy,vy) {
-  return (Math.sqrt(vy*vy+16*dy)-vy)/8
 }

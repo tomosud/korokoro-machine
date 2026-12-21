@@ -8,7 +8,7 @@ body {
 }
 main { min-height:0 }
 main canvas { width:100%; height:100%; display:block }
-header,footer,.controls,#speed,.progress,.legend,.legend span,h1 {
+header,footer,.controls,#speed,.legend,.legend span,h1 {
   display:flex; align-items:center;
 }
 header,footer { justify-content:space-between; gap:16px; min-height:72px }
@@ -30,14 +30,13 @@ svg { width:19px; height:19px; fill:none; stroke:currentColor; stroke-width:1.8;
 #speed button:hover { color:#fff }
 #speed button[aria-pressed=true] { color:#fff; background:#33383c }
 footer { font-size:13px; color:var(--muted); font-variant-numeric:tabular-nums; white-space:nowrap }
-.progress { gap:15px }
+
 #mode { color:var(--live); font-weight:600; display:flex; align-items:center; gap:9px }
 #mode::before { content:""; width:7px; height:7px; border-radius:50%; background:currentColor; box-shadow:0 0 10px #baff6688 }
 #count,output { color:#e3e7eb; font:13px ui-monospace,monospace }
 progress { appearance:none; width:clamp(70px,11vw,210px); height:4px; border:0; border-radius:4px; overflow:hidden; background:#292d30 }
 progress::-webkit-progress-bar { background:#292d30 }
-progress::-webkit-progress-value { background:var(--live) }
-progress::-moz-progress-bar { background:var(--live) }
+
 .legend { gap:20px }
 .legend span { gap:6px }
 @media(max-height:740px) { header,footer { min-height:58px } }
@@ -63,9 +62,9 @@ dialog p { color:var(--muted); font-size:13px }
 .telemetry { display:flex; gap:clamp(10px,2vw,28px); align-items:center; padding-bottom:10px; font-size:12px; color:#a1adb6; white-space:nowrap }
 .telemetry b { color:#f3f7fa; margin-left:6px; font:600 14px ui-monospace,monospace }
 .telemetry button { border-radius:6px; padding:0 10px; height:29px; font:inherit; display:inline-flex; align-items:center }
-#heat[aria-pressed=true] { color:#69e1cd; background:#102323; border-color:#235147 }
+
 #report { margin-left:auto }
-#event { overflow:hidden; text-overflow:ellipsis; color:#fbb479 }
+
 #list { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-top:16px }
 #list article { min-width:0; border:1px solid #282e32; border-radius:10px; background:#111518; padding:12px 14px }
 #list canvas { width:100%; height:auto; display:block }
@@ -73,24 +72,37 @@ dialog p { color:var(--muted); font-size:13px }
 dialog p { line-height:1.65; margin:9px 0 }
 dialog h3 { font-size:14px; margin-bottom:10px }
 #summary { color:var(--live); margin:15px 0 }
-#history { color:#ffb575; font-size:13px; line-height:1.7; white-space:pre-line }
-#elites { display:grid; grid-template-columns:auto 1fr 1fr; gap:1px; font-size:13px }
-#elites span { background:#16191c; padding:5px 12px }
+
 @media(max-width:820px) {
   #list { grid-template-columns:repeat(2,minmax(0,1fr)) }
   .telemetry { flex-wrap:wrap; gap:7px; font-size:11px }
-  #event { order:5; width:100%; min-height:14px }
+
   #list article { padding:8px }
   footer {font-size:11px}
   #count,output {font-size:11px}
 }
 
-main canvas { touch-action:none }
-#hint { margin-left:auto; color:#abb5ba }
-#hint span { font-weight:700; color:var(--live) }
-#hint b { font:700 12px system-ui; color:#ff90c7; margin:0 }
-#report { margin-left:0 }
-@media(max-width:1050px) {
-  #event { display:none }
-  .telemetry { gap:10px; flex-wrap:wrap }
+main canvas { cursor:crosshair; touch-action:none; user-select:none }
+.telemetry { gap:clamp(12px,2.3vw,36px); font-size:13px }
+.telemetry .lit,.lit b { color:#65e7d3 }
+.telemetry #count { font-size:18px; color:#65e7d3 }
+.telemetry progress { width:clamp(60px,25vw,340px); height:6px }
+progress::-webkit-progress-value { background:#58e7d1 }
+progress::-moz-progress-bar { background:#58e7d1 }
+.clears { padding:6px 12px; border:1px solid #443340; border-radius:7px; background:#21151f; transition:background .18s }
+.clears,.clears b { color:#ffa4ce }
+.clears.success { background:#ff90c7; color:#200e17 }
+.clears.success b { color:inherit }
+output { color:#ced6db }
+#hint { color:#ffb873 }
+@media(max-width:950px) { .legend #hint { display:none } }
+@media(max-width:820px) {
+  .telemetry { gap:10px; font-size:12px }
+  .telemetry progress { width:14vw }
+  .telemetry #count { font-size:15px }
+  .clears { padding:5px 8px }
+}
+@media(max-width:570px) {
+  .telemetry progress { display:none }
+  .telemetry { gap:6px }
 }

@@ -1,8 +1,7 @@
-import {devices,effect,onDevice,SPLIT} from './devices.js?v=484c9767cc0d'
-import {paint} from './paint.js?v=ca4df24433a1'
-import {hz} from './physics.js?v=87e3f3e57b21'
-import {render,ball,pointer} from './draw.js?v=6976e3cdf712'
-import {Machine,dimensions} from './machine.js?v=0add0722a7fa'
+import {devices,effect,onDevice,SPLIT} from './devices.js?v=8d364fabff18'
+import {paint} from './paint.js?v=4547dd92e4f4'
+import {render,ball,pointer} from './draw.js?v=5f9d19dc444a'
+import {Machine,dimensions} from './machine.js?v=287c6bf67621'
 
 const $=selector=>document.querySelector(selector)
 const canvas=$('canvas')
@@ -15,7 +14,6 @@ function restart(fresh=false) {
   const number=fresh || !/^\d{1,10}$/.test(seed) ? crypto.getRandomValues(new Uint32Array(1))[0] : Number(seed)>>>0
   const {cols,rows}=dimensions(canvas.clientWidth,canvas.clientHeight)
   machine=new Machine(number,cols,rows)
-  machine.map=$('#heat').getAttribute('aria-pressed')==='true'
   url.searchParams.set('seed',number)
   history.replaceState(null,'',url)
   $('progress').max=machine.total
@@ -75,71 +73,40 @@ function note(frequency) {
   osc.stop(t+.2)
 }
 
-function hitNote(part,index) {
-  const frequency=[440,523,784,660,247,880][part.kind] ?? 330
-  note(frequency*2**((index%5)/12))
-}
-
 function update() {
-  const {total,length,laps,index,candidate,current,frame,space,fault,stats,working,repairing}=machine
-  const playing=!working
-  $('#area').textContent=(100*space.filled/space.tiles.length).toFixed(1)+'%'
-  $('#seen').textContent=space.count+'/'+total
-  $('#repairs').textContent=machine.repairs
-  $('#score').textContent=machine.score.toLocaleString('ja')
-  $('#event').textContent=fault ?
-    'マス '+(fault.index+1)+'　'+fault.name+'破損　落下 '+stats[fault.index].filter(Boolean).length+'/'+stats[fault.index].length :
-    playing ? '越境した球の衝突 '+machine.crossings+' 回' :
-    current.genes ? (current.inherited?'学習した設計':'新しい設計')+'　耐衝撃 '+current.survived+'/'+current.stress :
-    '到着した球で試験中'
+  const {total,lit,laps,clears,time,lastClear,blasts,lastTrial}=machine
+  $('#count').textContent=lit+' / '+total
+  $('progress').value=lit
+  $('#laps').textContent=laps
+  $('#clears').textContent=clears
+  const celebrating=time-lastClear<1.5
+  $('.clears').classList.toggle('success',celebrating)
+  $('#mode').textContent=paused?'一時停止':blasts.length?'再構築中':
+    celebrating?'全点灯ゴール！':lit===total?'全マス点灯':lit?'運転中':'組み立て中'
+  const d=lastTrial?.device
+  $('output').value=blasts.length?'球が届くと新しい装置が組み上がります':
+    d && d.wins<18 && time-d.adjusted<.8?devices[d.kind].name+'　調整中 '+d.wins+'/20':
+    lit===total?'全点灯を保ってゴールしよう':'すべてのマスを光らせてゴールしよう'
   canvas.dataset.laps=laps
   canvas.dataset.balls=machine.balls.length
-  $('#device').textContent=index<0?'':devices[machine.slot(index).device.kind].name+' '+machine.slot(index).direction
-  $('#device').hidden=!!playing
-  $('#mode').textContent=paused?'一時停止':repairing?'再構築中':playing?'通し運転':'組み立て中'
-  $('#count').textContent=machine.coverage+' / '+length
-  $('progress').max=length
-  canvas.dataset.start=machine.board.start
-  canvas.dataset.goal=machine.board.goal
   canvas.dataset.changes=machine.changes
   canvas.dataset.cols=machine.cols
   canvas.dataset.rows=machine.rows
-  if(machine.blasts.length) $('#event').textContent=machine.blasts.at(-1).auto?'通過不能 → 自己破壊':'爆破 → 経路を再探索'
-  $('progress').value=machine.coverage
-  if(index<0) {
-    if(!machine.blasts.length) $('#event').textContent='スタートから球を投入'
-    $('#mode').textContent=paused?'一時停止':repairing?'再構築中':'準備中'
-    $('output').value=''
-    render(machine)
-    return
-  }
-  const {trial,wins}=current
-  const end=frame>=trial.frames.length
-  const status=end ? (wins>=18 && trial.ok?'完成':'再調整') : '試行 '+(candidate+1)
-  $('output').value=playing ? '走行中 '+machine.balls.length+' 球　 ゴール '+laps+' 球' :
-    'マス '+(index+1)+'　 '+status+'　 通過 '+trial.hits.length+'/'+current.parts.length+'　 成功 '+wins+'/20（'+wins*5+'%）'
   render(machine)
 }
 
 function tick(t) {
   if(!paused && !document.hidden) {
-    const before=machine.current, frame=machine.frame
+    const {laps,clears,lastCatch}=machine
     const seconds=Math.min(80,t-last)/1000*speed
     machine.advance(seconds)
-    const {current,index}=machine
-    if(sound && machine.working) {
-      const hit=current.trial.hits.findIndex(h=>h.time>(before===current?frame:-1) && h.time<=machine.frame)
-      if(hit>=0) hitNote(current.parts[hit],index)
-    } else if(sound && t-lastNote>90) {
-      // Keep the chimes distinct even at 10× with many simultaneous hits.
-      for(const ball of machine.balls) {
-        const trial=ball.trial
-        const hit=trial.hits.findIndex(h=>h.time<=ball.frame && h.time>ball.frame-seconds*hz)
-        if(hit<0) continue
-        hitNote(machine.cells[ball.index].parts[hit],ball.index)
-        lastNote=t
-        break
-      }
+    if(sound && t-lastNote>90) {
+      const kind=machine.lastCatch?.device?.kind
+      const tones=machine.clears>clears?[784,988,1175]:
+        machine.laps>laps?[880]:lastCatch!==machine.lastCatch && kind!==undefined?
+          [[440,523,784,660,247,880][kind]]:[]
+      tones.forEach(note)
+      if(tones.length) lastNote=t
     }
     update()
   }
@@ -147,7 +114,6 @@ function tick(t) {
   last=t
   requestAnimationFrame(tick)
 }
-
 
 const catalog=$('#catalog'),learning=$('#learning')
 const previews=devices.map(device=>{
@@ -186,16 +152,7 @@ function preview(t) {
 
 function report() {
   const m=machine
-  $('#summary').textContent='装置 '+m.reward+' 点　通過域 '+m.space.reward+' 点　合計 '+m.score+' 点'
-  $('#history').textContent=m.events.join('\n')||'まだ故障はありません'
-  const table=$('#elites')
-  table.replaceChildren()
-  for(const title of ['装置','低い弾道','高い弾道',...devices.flatMap((d,i)=>
-    [d.name,...[0,1].map(lane=>m.memory.elites.get(i+':'+lane)?.reward??'—')])]) {
-    const span=document.createElement('span')
-    span.textContent=title
-    table.append(span)
-  }
+  $('#summary').textContent='最多同時点灯 '+m.best+'/'+m.total+'　受け渡し '+m.handoffs+' 回　爆破 '+m.changes+' 回'
 }
 let resume=false
 for(const [button,dialog] of [['#guide',catalog],['#report',learning]]) {
@@ -207,76 +164,20 @@ for(const [button,dialog] of [['#guide',catalog],['#report',learning]]) {
   }
   dialog.onclose=()=>{if(resume) setPaused(false)}
 }
-$('#heat').onclick=()=>{
-  machine.map=!machine.map
-  $('#heat').setAttribute('aria-pressed',String(machine.map))
-  render(machine)
-}
-let press=null
+let clickOrigin
 canvas.onpointerdown=e=>{
-  if(e.button!==0 || press) return
+  clickOrigin=e.button===0 ? pointer(machine,e):null
+}
+canvas.onpointercancel=()=>{clickOrigin=null}
+canvas.onclick=e=>{
   const p=pointer(machine,e)
-  if(p.id<0) return
-  e.preventDefault()
-  press={...p,pointerId:e.pointerId,machine,moved:false}
-  if(p.handle) {
-    machine.drag={key:p.handle,id:p.id}
-    canvas.style.cursor='grabbing'
-  }
-  // Window listeners also cover browsers without reliable pointer capture.
-  if(canvas.setPointerCapture) {
-    try {canvas.setPointerCapture(e.pointerId)} catch { /* already released */ }
-  }
-}
-
-function previewDrag(p) {
-  const drag=machine.drag
-  if(Math.hypot(p.x-press.x,p.y-press.y)>=.08) press.moved=true
-  if(drag) {
-    drag.id=machine.board.dropTarget(drag.key,p.x,p.y,drag.id)
-    render(machine)
-  }
-}
-
-window.addEventListener('pointermove',e=>{
-  if(!press) {
-    if(e.target===canvas) {
-      const p=pointer(machine,e)
-      canvas.style.cursor=p.handle?'grab':p.id<0?'default':'crosshair'
-    }
-    return
-  }
-  if(press.pointerId!==e.pointerId) return
-  if(!e.buttons || press.machine!==machine) return finishPress()
-  previewDrag(pointer(machine,e))
-},true)
-
-// Some webviews lose capture before dispatching pointerup. Commit the
-// visible preview once. An interrupted click must never cause a blast.
-function finishPress(e) {
-  if(!press || (e && e.pointerId!==press.pointerId)) return
-  const origin=press
-  press=null
-  canvas.style.cursor='default'
-  if(origin.machine!==machine) return
-  const drag=machine.drag
-  machine.drag=null
-  const p=e?.type==='pointerup'?pointer(machine,e):null
-  if(drag) {
-    // A release event can report the original coordinates after a drag.
-    const target=p && p.id!==origin.id ?
-      machine.board.dropTarget(drag.key,p.x,p.y,drag.id):drag.id
-    if(target!==origin.id) machine.move(drag.key,target)
-  } else if(p && p.id>=0 && !origin.moved && Math.hypot(p.x-origin.x,p.y-origin.y)<.08) {
-    machine.blast(p.x,p.y)
-    if(sound) note(81)
-  }
+  const origin=clickOrigin
+  clickOrigin=null
+  if(!origin || p.id<0 || Math.hypot(p.x-origin.x,p.y-origin.y)>.1) return
+  machine.blast(p.x,p.y)
+  if(sound) note(81)
   update()
 }
-window.addEventListener('pointerup',finishPress,true)
-window.addEventListener('pointercancel',finishPress,true)
-canvas.onlostpointercapture=finishPress
-window.addEventListener('blur',()=>finishPress())
 window.addEventListener('resize',()=>render(machine))
 restart()
 requestAnimationFrame(tick)

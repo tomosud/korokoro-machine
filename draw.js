@@ -1,8 +1,10 @@
-import {paint} from './paint.js?v=ca4df24433a1'
-import {radius,hz} from './physics.js?v=87e3f3e57b21'
+import {paint} from './paint.js?v=4547dd92e4f4'
+import {radius} from './physics.js?v=db5638a0798b'
+import {hz,onDevice} from './devices.js?v=8d364fabff18'
+import {active,activeSeconds} from './coverage.js?v=cb9a08e181b4'
 const canvas=document.querySelector('canvas')
 const ctx=canvas.getContext('2d')
-const lime='#c2fa72', cyan='#59daf9'
+const lime='#c2fa72', cyan='#58e7d1'
 const tau=Math.PI*2
 let size,dpr
 
@@ -42,151 +44,9 @@ function grid(cols,rows) {
   }
 }
 
-function cellState(active,stopped,time) {
-  ctx.save()
-  if(active) {
-    const glow=.5+.5*Math.cos(time*4)
-    ctx.fillStyle='rgba(183,255,92,'+(.055+.045*glow)+')'
-    ctx.fillRect(0,0,1,1)
-    ctx.lineWidth=1.6/size
-    ctx.strokeStyle='rgba(194,250,114,'+(.42+.45*glow)+')'
-    ctx.strokeRect(.014,.014,.972,.972)
-    for(const x of [.014,.986]) for(const y of [.014,.986]) {
-      line(x,y,x+(x>.5?-.14:.14),y,lime,3/size)
-      line(x,y,x,y+(y>.5?-.14:.14),lime,3/size)
-    }
-  } else if(stopped) {
-    ctx.beginPath()
-    ctx.rect(0,0,1,1)
-    ctx.clip()
-    for(let i=1;i<16;i++) line(i/8,0,i/8-1,1,'#99a5b713',1/size)
-  }
-  ctx.restore()
-
-  // Keep the label upright, clear of the outlet on either side.
-  ctx.save()
-  ctx.translate(.5,.9)
-  const f=Math.min(active ? .135:.112,(active?14:12)/size)
-  ctx.scale(f,f)
-  const w=active?4.55:3.65
-  const color=active?lime:stopped?'#a4adba':'#88b3c9'
-  ctx.beginPath()
-  ctx.roundRect(-w/2,-.66,w,1.32,.3)
-  ctx.fillStyle=active?color:stopped?'#23272c':'#10212c'
-  ctx.fill()
-  ctx.fillStyle=active?'#122103':color
-  ctx.font='bold .88px system-ui,sans-serif'
-  ctx.textBaseline='middle'
-  ctx.textAlign='center'
-  ctx.fillText(active?'構築中':stopped?'停止':'待機',.43,.03)
-  ctx.translate(-w/2+.65,0)
-  if(stopped) {
-    for(const x of [-.16,.16]) line(x,-.22,x,.22,color,.15)
-  } else {
-    ctx.rotate(active?time*4:0)
-    ctx.beginPath()
-    ctx.arc(0,0,.282,0,active?tau*.72:tau)
-    ctx.strokeStyle=ctx.fillStyle
-    ctx.lineWidth=.122
-    ctx.stroke()
-    if(!active) {
-      line(0,0,0,-.15,color,.07)
-      line(0,0,.116,.07,color,.07)
-    }
-  }
-  ctx.restore()
-}
-
-
-// Dirt, chips and fractures are attached to the individual part, not the cell.
-function patina(wear) {
-  if(wear>=1) return '#ff604a'
-  if(wear>=.78) return '#e37a45'
-  if(wear>=.53) return '#bc9266'
-  if(wear>=.3) return '#a0a6a1'
-  return null
-}
-function damage(x,y,wear,broken) {
-  if(wear<.25 && !broken) return
-  ctx.save()
-  ctx.translate(x,y)
-  for(let i=0;i<Math.min(8,Math.floor(wear*9));i++) {
-    const dx=.065*Math.sin(i*17),dy=.038*Math.cos(i*23)
-    dot(dx,dy,.008,i%2?'#e1b489':'#38291e')
-  }
-  if(wear>.52) {
-    for(const [color,width] of [['#1b0f09',.027],['#ffc792',.009]]) {
-      line(-.015,-.045,.012,-.005,color,width)
-      line(.012,-.005,-.016,.008,color,width)
-      line(-.016,.008,.011,.055,color,width)
-    }
-  }
-  if(broken) {
-    dot(.04,-.088,.051,'#ff533c')
-    line(.017,-.11,.063,-.065,'#240800',.014)
-    line(.063,-.11,.017,-.065,'#240800',.014)
-  }
-  ctx.restore()
-}
-
-function arrow(slot,active,goal) {
-  const v=slot.vertical
-  const color=active?lime:'#b9cec2'
-  ctx.save()
-  if(!goal && slot.target>=0) {
-    // The cell is already mirrored for leftward travel.
-    ctx.save()
-    ctx.translate(.5,.5)
-    ctx.rotate(v*Math.PI/2)
-    ctx.strokeStyle=active?'#c2fa7238':'#c0e1ec2c'
-    ctx.lineWidth=.105
-    ctx.lineJoin='round'
-    ctx.lineCap='round'
-    ctx.beginPath()
-    ctx.moveTo(-.19,-.32)
-    ctx.lineTo(.19,0)
-    ctx.lineTo(-.19,.32)
-    ctx.stroke()
-    ctx.restore()
-  }
-  ctx.translate(v ? .874:.923,v===1 ? .918:v===-1 ? .082:.32)
-  ctx.rotate(v*Math.PI/2)
-  if(slot.target<0) {
-    dot(0,0,.041,color)
-    dot(0,0,.024,'black')
-  } else {
-    line(-.045,0,.04,0,color,.013)
-    line(.004,-.035,.04,0,color,.013)
-    line(.004,.035,.04,0,color,.013)
-  }
-  ctx.restore()
-}
-
-function support(p,age,wear,broken) {
-  const color=patina(wear)||cyan
-  const y=p.y+radius
-  const kick=age>=0 && age<.24 ? Math.exp(-age*16) : 0
-  line(p.left,p.height+radius,p.x,y,patina(wear)||'#668793',.013)
-  if(p.stop) line(p.x+radius,p.y-.09,p.x+radius,p.y+.12,color,.018)
-  if(p.motor==='paddle') {
-    line(p.x-.1,y+.03,p.x+.02,y+(p.bent ? .09:-kick*.06),p.bent?'#ff5747':color,.021)
-    dot(p.x-.1,y+.03,.023,'#628a99')
-    dot(p.x-.1,y+.03,.01,'black')
-  }
-  if(p.motor==='spring') {
-    const yy=y-.03*kick
-    line(p.x-.045,yy,p.x+.045,yy,color,.018)
-    for(let j=0;j<4;j++) {
-      const dx=j%2===0 ? .025:-.025
-      line(p.x+dx,yy+j*.02,p.x-dx,yy+(j+1)*.02,patina(wear)||'#618f9e',.011)
-    }
-  }
-  damage(p.x-.03,y+.01,wear,broken)
-}
-
 export function ball(ctx,b,r=radius) {
   const heavy=b.mass===2,light=b.mass===.5
-  const color=heavy?'#ff8b59':light?'#7ee9ff':lime
+  const color=b.miss?'#ff785e':heavy?'#ff8b59':light?'#7ee9ff':b.child?'#ff86c1':lime
   const scale=heavy?1.65:light?1.2:1.1
   ctx.save()
   ctx.translate(b.x,b.y)
@@ -208,168 +68,121 @@ export function ball(ctx,b,r=radius) {
   ctx.restore()
 }
 
-function marble(frames,end) {
-  const b=frames[end]
-  for(let j=20;j>0;j-=3) {
-    const past=frames[end-j]
-    if(past) dot(past.x,past.y,radius*(1-j/24),'#dcffac33')
-  }
-  ball(ctx,b)
-}
-
 // Keep escaped balls visible beyond the board, down to the viewport edge.
 const layer=document.createElement('div')
 layer.setAttribute('aria-hidden','true')
 layer.style.cssText='position:fixed;inset:0;pointer-events:none;overflow:hidden'
 document.body.append(layer)
 
-function departures(m) {
+function marbles(m) {
   const bounds=canvas.getBoundingClientRect()
   const left=bounds.left+(bounds.width-size*m.cols)/2
   const top=bounds.top+(bounds.height-size*m.rows)/2
   let used=0
-  for(const d of m.drops) {
+  for(const d of m.balls) {
+    const color=d.miss?'#ff7665':d.child?'#ff86c1':lime
+    d.trail.forEach((p,j)=>dot(p.x,p.y,.019*(1-j/10),color+'78'))
+    if(d.x>=0 && d.x<=m.cols && d.y>=0 && d.y<=m.rows) {
+      ball(ctx,d)
+      continue
+    }
     const x=left+size*d.x,y=top+size*d.y
     const r=radius*size*(d.mass===2?1.6:1.1)
     if(x < -r || x>innerWidth+r || y>innerHeight+r || y < -r) continue
     const el=layer.children[used++] ?? layer.appendChild(document.createElement('i'))
-    const color=d.miss?'#ff7665':d.child?'#ff86c1':'#c2fa72'
-    d.trail.forEach((p,j)=>dot(p.x,p.y,.018*(1-j/10),color+'68'))
     el.style.cssText=`position:absolute;left:0;top:0;border-radius:50%;width:${r*2}px;height:${r*2}px;
-      background:${d.mass===.5?'#08141a':color};border:1.5px solid ${color};box-shadow:0 0 10px ${color};transform:translate(${x-r}px,${y-r}px)`
+      background:${color};box-shadow:0 0 10px ${color};transform:translate(${x-r}px,${y-r}px)`
   }
   while(layer.childElementCount>used) layer.lastChild.remove()
-  for(const impact of m.impacts) {
-    const t=(m.time-impact.time)/.48
-    ctx.globalAlpha=1-t
-    const n=impact.energy>9?10:5
-    for(let j=0;j<n;j++) {
-      const a=j*tau/n
-      const length=(n===10 ? .23:.12)*(t+.3)
-      const dx=Math.cos(a)*length,dy=Math.sin(a)*length
-      line(impact.x+.6*dx,impact.y+.6*dy,impact.x+dx,impact.y+dy,n===10?'#ff7953':'#fdedac',.013)
-    }
-    ctx.globalAlpha=1
-  }
 }
 
-function trail(frames,end,active) {
-  ctx.beginPath()
-  for(let j=0;j<=end;j+=3) ctx.lineTo(frames[j].x,frames[j].y)
-  ctx.strokeStyle=active?'#c2fa7290':'#8ca6bb54'
-  ctx.lineWidth=1.2/size
-  ctx.setLineDash([1/size,4/size])
-  ctx.stroke()
-  ctx.setLineDash([])
-}
-
-export function render(m) {
-  const {cols,rows,index,cells,current,frame}=m
-  if(canvas.clientHeight<10 || canvas.clientWidth<10) return
-  grid(cols,rows)
-  const b=m.board
-  if(index<0) {
-    const {row,col,dir}=b.at(b.start)
-    ball(ctx,{x:col+(dir===1 ? .125:.875),y:row-.12*(1-((m.time-m.intro+.42)/.42)**2),mass:1})
-  }
-  const streams=Array.from({length:m.total},()=>[])
-  for(const b of m.balls) streams[b.index].push(b)
-  for(const slot of b.slots) {
-    if(!slot) continue
-    const {row,col,dir}=m.board.at(slot.id),back=dir<0
-    const i=b.order.indexOf(slot.id)
-    const active=m.working && i===index, cell=active?current:cells[i]??slot.cell
-    ctx.save()
-    ctx.translate(col,row)
-    if(m.map) for(let j=0;j<25;j++) {
-      if(m.space.tiles[slot.id*25+j]) {
-        ctx.fillStyle='#52ddca10'
-        ctx.fillRect(j%5*.2,Math.floor(j/5)*.2,.197,.197)
-      }
-    }
-    if(active || !cells[i]) cellState(active,i<0,m.time)
-    const failed=m.fault?.index===i?m.fault.part:-1
-    if(cells[i] || (active && size>=94)) {
-      ctx.fillStyle=active?lime:'#70818c'
-      ctx.font='500 '+Math.max(.069,10/size)+'px ui-monospace,monospace'
-      ctx.fillText(String(i+1).padStart(2,'0'),.055,.935)
-    }
-    if(back) {
-      ctx.translate(1,0)
-      ctx.scale(-1,1)
-    }
-    const list=streams[i]??[]
-    if(!active && !cells[i]) ctx.globalAlpha=i<0 ? .42:.72
-    arrow(slot,active,slot.id===b.goal)
-    if(active) list.push({trial:current.trial,frame})
-    const p=slot.device
-    if(cell) {
-      const {frames,down,up}=active ? current.trial : cell.paths[0]
-      const end=active ? Math.min(Math.floor(frame),frames.length-1) : frames.length-1
-      if(active || cells[i]) trail(frames,end,active)
-      cell.parts.forEach((part,j)=>{
-        if(part.initial) return
-        let age=Infinity
-        for(const b of list) {
-          const t=(b.frame-b.trial.hits[j]?.time)/hz
-          if(t>=0 && t<age) age=t
-        }
-        support(part,age,slot.wear[j],failed===j)
-      })
-      if(active) {
-        if(down || up) line(.805,up?0:1,.945,up?0:1,lime,.016)
-        else line(1,.25,1,.39,lime,.016)
-      }
-    }
-    let phase=-1, turn=0
-    for(const b of list) {
-      const h=b.trial.hits[b.trial.hits[0]?.held ? 0:1]
-      if(!h?.held) continue
-      const t=1+(b.frame-h.time)/h.held
-      if(t>=0 && t<1.35) {
-        phase=t
-        turn=t>=1?1-(t-1)/.35:b.trial.frames[Math.floor(b.frame)]?.turn??0
-      }
-    }
-    for(const d of m.drops) if(d.ride && d.last===slot.id) {
-      phase=d.ride.tick/d.ride.e.ticks
-      turn=d.turn||0
-    }
-    ctx.save()
-    ctx.translate(p.x,p.y)
-    if(!cell && phase<0) ctx.globalAlpha=.85
-    if(failed===1) ctx.rotate(.23)
-    paint(ctx,p.kind,i<0 && phase<0?0:m.time,phase,turn,back?-1:1,patina(slot.wear[1]))
-    ctx.restore()
-    damage(p.x,p.y+.03,slot.wear[1],failed===1)
-    for(const b of list) {
-      const frames=b.trial.frames
-      if(b.frame<frames.length) marble(frames,Math.floor(b.frame))
-    }
-    ctx.restore()
-  }
+function tile(s,m) {
+  const lit=active(s,m.time)
+  const life=lit?1-(m.time-s.last)/activeSeconds:0
+  const flash=Math.max(0,1-(m.time-s.last)/.32)
+  const goal=s.id===m.board.goal
+  const color=goal?'#ff90c7':cyan
   ctx.save()
-  markers(m)
-  explosions(m)
-  departures(m)
+  ctx.translate(s.col,s.row)
+  if(lit) {
+    ctx.globalAlpha=.09+life*.085+flash*.19
+    ctx.fillStyle=color
+    ctx.fillRect(.012,.012,.976,.976)
+    ctx.globalAlpha=.27+flash*.6
+    ctx.strokeStyle=color
+    ctx.lineWidth=1.2/size
+    ctx.strokeRect(.014,.014,.972,.972)
+    ctx.globalAlpha=1
+    line(.21,.89,.79,.89,'#163637',.021)
+    line(.21,.89,.21+life*.58,.89,color,.021)
+  }
+  ctx.translate(s.x-s.col,s.y-s.row)
+  const device=s.device
+  if(goal) {
+    ctx.globalAlpha=lit?1:.55
+    line(-.18,-.02,-.105,.12,color,.02)
+    line(-.105,.12,.105,.12,color,.02)
+    line(.105,.12,.18,-.02,color,.02)
+    dot(0,.04,.046,color)
+  } else if(device) {
+    const ride=m.balls.find(b=>b.ride?.s===s)?.ride
+    const phase=ride?ride.elapsed*hz/ride.e.ticks:-1
+    const turn=ride?onDevice(device.kind,ride.e,ride.entry,phase).turn:0
+    const building=device.wins<18 && (ride || m.time-device.adjusted<.8)
+    if(building) {
+      ctx.save()
+      ctx.rotate(m.time*3)
+      ctx.beginPath()
+      ctx.arc(0,0,.292,0,Math.PI*1.4)
+      ctx.strokeStyle='#ffd168'
+      ctx.lineWidth=.012
+      ctx.stroke()
+      ctx.restore()
+    }
+    ctx.globalAlpha=lit?1:building ? .78:.36
+    ctx.scale(1.32,1.32)
+    paint(ctx,device.kind,lit||ride?m.time:0,phase,turn)
+  } else if(s.incoming) {
+    ctx.strokeStyle='#88a0aa'
+    ctx.lineWidth=.01
+    ctx.setLineDash([.025,.045])
+    ctx.beginPath()
+    ctx.arc(0,0,.15,0,tau)
+    ctx.stroke()
+  }
   ctx.restore()
 }
 
+export function render(m) {
+  if(canvas.clientHeight<10 || canvas.clientWidth<10) return
+  grid(m.cols,m.rows)
+  for(const s of m.board.slots) tile(s,m)
+  markers(m)
+  const elapsed=m.time-m.lastClear
+  if(elapsed<1.2) {
+    ctx.save()
+    ctx.globalAlpha=.85*(1-elapsed/1.2)
+    ctx.strokeStyle='#c2fa72'
+    ctx.lineWidth=3/size
+    ctx.strokeRect(.015,.015,m.cols-.03,m.rows-.03)
+    ctx.restore()
+  }
+  marbles(m)
+  explosions(m)
+}
 export function pointer(m,event) {
   const rect=canvas.getBoundingClientRect()
   const x=(event.clientX-rect.left-rect.width/2)/size+m.cols/2
   const y=(event.clientY-rect.top-rect.height/2)/size+m.rows/2
   const id=x>=0 && x<m.cols && y>=0 && y<m.rows?Math.floor(y)*m.cols+Math.floor(x):-1
-  const handle=id===m.board.start?'start':id===m.board.goal?'goal':null
-  return {x,y,id,handle}
+  return {x,y,id}
 }
 
 function markers(m) {
   const b=m.board
   for(const key of ['start','goal']) {
     const start=key==='start',color=start?lime:'#ff90c7'
-    const id=m.drag?.key===key && m.drag.id>=0 ? m.drag.id:b[key]
-    const {col,row}=b.at(id)
+    const {col,row}=b.slots[b[key]]
     ctx.save()
     ctx.translate(col,row)
     const pulse=!start ? Math.max(0,1-(m.time-m.lastGoal)/.65):0
@@ -408,7 +221,7 @@ function markers(m) {
       ctx.fillStyle=color
       ctx.font='bold .18px system-ui,sans-serif'
       ctx.textAlign='center'
-      ctx.fillText('+1',0,-.22*(1-pulse))
+      ctx.fillText('+1',0,-.13-.18*(1-pulse))
       ctx.restore()
     }
   }
@@ -420,7 +233,7 @@ function explosions(m) {
     const r=e.radius*(1-(1-t)**3)
     ctx.save()
     ctx.translate(e.x,e.y)
-    const color=e.auto?'#ff5440':'#ffb24c'
+    const color='#ffad54'
     ctx.globalAlpha=(1-t)**2
     ctx.beginPath()
     ctx.arc(0,0,Math.max(.12,r),0,tau)
